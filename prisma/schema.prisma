@@ -1,0 +1,289 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ======================================================
+// GOVERNORATE
+// ======================================================
+
+model Governorate {
+  id          Int      @id @default(autoincrement())
+  arabicName  String   @unique
+  englishName String   @unique
+  villages    Village[]
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+// ======================================================
+// VILLAGE
+// ======================================================
+
+model Village {
+  id                   Int      @id @default(autoincrement())
+  arabicName           String
+  englishName          String
+  nameOrigin           String?
+  locationDescription  String?
+  latitude             Decimal?
+  longitude            Decimal?
+  elevation            Float?
+  landArea             Float?
+  historicalOverview   String?
+
+  governorateId        Int
+  governorate          Governorate @relation(fields: [governorateId], references: [id])
+
+  alternativeNames     AlternativeVillageName[]
+  populationRecords    PopulationRecord[]
+  historicalEvents     HistoricalEvent[]
+  landmarks            Landmark[]
+  heritageItems        HeritageItem[]
+  agriculturalProducts AgriculturalProduct[]
+  economicActivities   EconomicActivity[]
+  publicFacilities     PublicFacility[]
+
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+
+  @@index([governorateId])
+  @@index([arabicName])
+  @@index([englishName])
+}
+
+// ======================================================
+// ALTERNATIVE / HISTORICAL NAMES
+// ======================================================
+
+model AlternativeVillageName {
+  id        Int      @id @default(autoincrement())
+  name      String
+  language  String?
+  nameType  String?
+
+  villageId Int
+  village   Village  @relation(fields: [villageId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+
+  @@index([villageId])
+}
+
+// ======================================================
+// POPULATION HISTORY
+// ======================================================
+
+model PopulationRecord {
+  id         Int      @id @default(autoincrement())
+  population Int
+  year       Int
+  notes      String?
+
+  villageId  Int
+  village    Village  @relation(fields: [villageId], references: [id], onDelete: Cascade)
+
+  sourceId   Int?
+  source     Source?  @relation(fields: [sourceId], references: [id], onDelete: SetNull)
+
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@unique([villageId, year])
+  @@index([villageId])
+  @@index([year])
+}
+
+// ======================================================
+// HISTORICAL EVENTS
+// ======================================================
+
+model HistoricalEvent {
+  id          Int      @id @default(autoincrement())
+  title       String
+  description String
+  eventDate   DateTime?
+  eventYear   Int?
+
+  villageId   Int
+  village     Village  @relation(fields: [villageId], references: [id], onDelete: Cascade)
+
+  sourceId    Int?
+  source      Source?  @relation(fields: [sourceId], references: [id], onDelete: SetNull)
+
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([villageId])
+}
+
+// ======================================================
+// LANDMARKS
+// ======================================================
+
+model Landmark {
+  id          Int      @id @default(autoincrement())
+  name        String
+  type        String?
+  description String?
+  latitude    Decimal?
+  longitude   Decimal?
+
+  villageId   Int
+  village     Village  @relation(fields: [villageId], references: [id], onDelete: Cascade)
+
+  sourceId    Int?
+  source      Source?  @relation(fields: [sourceId], references: [id], onDelete: SetNull)
+
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([villageId])
+}
+
+// ======================================================
+// HERITAGE & CULTURE
+// ======================================================
+
+model HeritageItem {
+  id          Int      @id @default(autoincrement())
+  name        String
+  category    String?
+  description String?
+
+  villageId   Int
+  village     Village  @relation(fields: [villageId], references: [id], onDelete: Cascade)
+
+  sourceId    Int?
+  source      Source?  @relation(fields: [sourceId], references: [id], onDelete: SetNull)
+
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([villageId])
+}
+
+// ======================================================
+// AGRICULTURE
+// ======================================================
+
+model AgriculturalProduct {
+  id          Int      @id @default(autoincrement())
+  name        String
+  description String?
+
+  villageId   Int
+  village     Village  @relation(fields: [villageId], references: [id], onDelete: Cascade)
+
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([villageId])
+}
+
+// ======================================================
+// LOCAL ECONOMY
+// ======================================================
+
+model EconomicActivity {
+  id          Int      @id @default(autoincrement())
+  name        String
+  category    String?
+  description String?
+
+  villageId   Int
+  village     Village  @relation(fields: [villageId], references: [id], onDelete: Cascade)
+
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([villageId])
+}
+
+// ======================================================
+// PUBLIC FACILITIES
+// ======================================================
+
+model PublicFacility {
+  id          Int      @id @default(autoincrement())
+  name        String
+  type        String
+  description String?
+
+  villageId   Int
+  village     Village  @relation(fields: [villageId], references: [id], onDelete: Cascade)
+
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([villageId])
+}
+
+// ======================================================
+// SOURCES
+// ======================================================
+
+model Source {
+  id              Int      @id @default(autoincrement())
+  title           String
+  author          String?
+  url             String?
+  publisher       String?
+  publicationYear Int?
+  notes           String?
+
+  populationRecords PopulationRecord[]
+  historicalEvents  HistoricalEvent[]
+  landmarks         Landmark[]
+  heritageItems     HeritageItem[]
+
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+}
+
+// ======================================================
+// USERS & AUTHORIZATION
+// ======================================================
+
+model User {
+  id           Int      @id @default(autoincrement())
+  name         String
+  email        String   @unique
+  passwordHash String
+  role         Role     @default(VIEWER)
+  isActive     Boolean  @default(true)
+
+  auditLogs    AuditLog[]
+
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
+enum Role {
+  ADMIN
+  EDITOR
+  VIEWER
+}
+
+// ======================================================
+// AUDIT LOG
+// ======================================================
+
+model AuditLog {
+  id          Int      @id @default(autoincrement())
+  action      String
+  entityType  String
+  entityId    Int?
+  description String?
+
+  userId      Int?
+  user        User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  createdAt   DateTime @default(now())
+
+  @@index([userId])
+  @@index([entityType, entityId])
+}

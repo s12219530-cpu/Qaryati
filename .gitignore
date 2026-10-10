@@ -1,2 +1,23 @@
+# Dependencies
 node_modules/
+
+# Environment variables and secrets
 .env
+.env.*
+!.env.example
+
+# Generated Prisma files
+/src/generated/prisma
+
+# Visual Studio
+.vs/
+.vscode/
+
+# Local AI development tools
+.agents/
+.claude/
+.windsurf/
+skills-lock.json
+
+# Logs
+*.log
