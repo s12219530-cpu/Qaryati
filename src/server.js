@@ -220,6 +220,227 @@ app.post("/api/v1/villages", async (req, res) => {
   }
 });
 
+ // GET a single village by ID
+app.get("/api/v1/villages/:id", async (req, res) => {
+  try {
+    const id = Number(req.params.id);
+
+    if (!Number.isSafeInteger(id) || id <= 0) {
+      return res.status(400).json({
+        success: false,
+        message: "Village ID must be a positive integer"
+      });
+    }
+
+    const village = await prisma.village.findUnique({
+      where: { id },
+      include: {
+        governorate: true
+      }
+    });
+
+    if (!village) {
+      return res.status(404).json({
+        success: false,
+        message: "Village not found"
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      data: village
+    });
+
+  } catch (error) {
+    console.error("Error fetching village:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to fetch village"
+    });
+  }
+});
+
+ // PATCH - Update village information
+app.patch("/api/v1/villages/:id", async (req, res) => {
+  try {
+    const idText = req.params.id;
+    const id = Number(idText);
+
+    if (!/^[1-9]\d*$/.test(idText) || !Number.isSafeInteger(id)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid village ID"
+      });
+    }
+
+    const allowedFields = [
+      "arabicName",
+      "englishName",
+      "nameOrigin",
+      "locationDescription",
+      "historicalOverview",
+      "latitude",
+      "longitude",
+      "elevation",
+      "landArea"
+    ];
+
+    if (!req.body || typeof req.body !== "object" ||
+        Array.isArray(req.body)) {
+      return res.status(400).json({
+        success: false,
+        message: "A JSON object is required"
+      });
+    }
+
+    const fields = Object.keys(req.body);
+
+    if (fields.length === 0 ||
+        fields.some(field => !allowedFields.includes(field))) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid or empty update data"
+      });
+    }
+
+    const requiredNames = ["arabicName", "englishName"];
+    const optionalTexts = [
+      "nameOrigin",
+      "locationDescription",
+      "historicalOverview"
+    ];
+    const numericFields = [
+      "latitude",
+      "longitude",
+      "elevation",
+      "landArea"
+    ];
+
+    const data = {};
+
+    for (const field of fields) {
+      const value = req.body[field];
+
+      if (requiredNames.includes(field)) {
+        if (typeof value !== "string" || !value.trim()) {
+          return res.status(400).json({
+            success: false,
+            message: `Invalid ${field}`
+          });
+        }
+        data[field] = value.trim();
+      } else if (optionalTexts.includes(field)) {
+        if (value !== null && typeof value !== "string") {
+          return res.status(400).json({
+            success: false,
+            message: `Invalid ${field}`
+          });
+        }
+        data[field] = value;
+      } else if (numericFields.includes(field)) {
+        if (value !== null &&
+            (typeof value !== "number" || !Number.isFinite(value))) {
+          return res.status(400).json({
+            success: false,
+            message: `Invalid ${field}`
+          });
+        }
+        data[field] = value;
+      }
+    }
+
+    if (
+      (data.latitude != null &&
+        (data.latitude < -90 || data.latitude > 90)) ||
+      (data.longitude != null &&
+        (data.longitude < -180 || data.longitude > 180)) ||
+      (data.landArea != null && data.landArea < 0)
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid geographic values"
+      });
+    }
+
+    const existingVillage = await prisma.village.findUnique({
+      where: { id }
+    });
+
+    if (!existingVillage) {
+      return res.status(404).json({
+        success: false,
+        message: "Village not found"
+      });
+    }
+
+    const updatedVillage = await prisma.village.update({
+      where: { id },
+      data,
+      include: {
+        governorate: true
+      }
+    });
+
+    return res.status(200).json({
+      success: true,
+      message: "Village updated successfully",
+      data: updatedVillage
+    });
+
+  } catch (error) {
+    console.error("Error updating village:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to update village"
+    });
+  }
+});
+
+ // DELETE - Delete a village by ID
+app.delete("/api/v1/villages/:id", async (req, res) => {
+  try {
+    const idText = req.params.id;
+    const id = Number(idText);
+
+    if (!/^[1-9]\d*$/.test(idText) || !Number.isSafeInteger(id)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid village ID"
+      });
+    }
+
+    const village = await prisma.village.findUnique({
+      where: { id }
+    });
+
+    if (!village) {
+      return res.status(404).json({
+        success: false,
+        message: "Village not found"
+      });
+    }
+
+    await prisma.village.delete({
+      where: { id }
+    });
+
+    return res.status(200).json({
+      success: true,
+      message: "Village deleted successfully"
+    });
+
+  } catch (error) {
+    console.error("Error deleting village:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to delete village"
+    });
+  }
+});
+
 app.listen(PORT, () => {
   console.log(`Qaryati server is running on http://localhost:${PORT}`);
 });
