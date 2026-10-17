@@ -1,12 +1,13 @@
 
 const express = require("express");
 const prisma = require("./db");
-
+const authRoutes = require("./routes/auth");
+const { authenticate, authorize } = require("./middleware/auth");
 const app = express();
 const PORT = 3000;
 
 app.use(express.json());
-
+app.use("/api/v1/auth", authRoutes);
 // Home endpoint
 app.get("/", (req, res) => {
   res.json({
@@ -98,7 +99,11 @@ app.get("/api/v1/villages", async (req, res) => {
 
 
 // POST create a village
-app.post("/api/v1/villages", async (req, res) => {
+app.post(
+  "/api/v1/villages",
+  authenticate,
+  authorize("ADMIN", "EDITOR"),
+  async (req, res) => {
   try {
     const {
       arabicName,
