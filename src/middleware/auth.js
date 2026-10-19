@@ -29,7 +29,7 @@ async function authenticate(req, res, next) {
       where: { id: decoded.userId }
     });
 
-    if (!user || !user.isActive) {
+    if (!user?.isActive) {
       return res.status(401).json({
         success: false,
         message: "Invalid user"
@@ -43,11 +43,20 @@ async function authenticate(req, res, next) {
 
     next();
   } catch (error) {
+  if (error instanceof jwt.JsonWebTokenError) {
     return res.status(401).json({
       success: false,
       message: "Invalid or expired token"
     });
   }
+
+  console.error("Authentication middleware error:", error);
+
+  return res.status(500).json({
+    success: false,
+    message: "Authentication failed"
+  });
+}
 }
 
 function authorize(...allowedRoles) {

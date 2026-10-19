@@ -27,7 +27,7 @@ router.post("/login", async (req, res) => {
     });
 
     // Same error for incorrect email or password
-    if (!user || !user.isActive) {
+    if (!user?.isActive) {
       return res.status(401).json({
         success: false,
         message: "Invalid email or password"
