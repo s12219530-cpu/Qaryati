@@ -5,7 +5,7 @@ async function authenticate(req, res, next) {
   try {
     const authorization = req.headers.authorization;
 
-    if (!authorization || !authorization.startsWith("Bearer ")) {
+    if (!authorization?.startsWith("Bearer ")) {
       return res.status(401).json({
         success: false,
         message: "Authentication required"
@@ -52,7 +52,7 @@ async function authenticate(req, res, next) {
 
 function authorize(...allowedRoles) {
   return (req, res, next) => {
-    if (!req.user || !allowedRoles.includes(req.user.role)) {
+    if (!allowedRoles.includes(req.user?.role)) {
       return res.status(403).json({
         success: false,
         message: "Access denied"
