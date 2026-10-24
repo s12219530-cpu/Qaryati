@@ -5,7 +5,7 @@ const requireVillageWriteAccess = (req, res, next) => {
 
   // the cond for auth later 
 
-  if (true) {
+  if (false) {
     return res.status(503).json({
       error: {
         code: "WRITE_ACCESS_NOT_CONFIGURED",

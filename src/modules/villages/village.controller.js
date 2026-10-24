@@ -12,7 +12,7 @@ const getVillageById = async (req, res) => {
 
 const createVillage = async (req, res) => {
   const village = await villageService.createVillage(req.body);
-  res.location(`/api/v1/villages/${village.id}`).status(201).json({ data: village });
+  res.location(`/v1/villages/${village.id}`).status(201).json({ data: village });
 };
 
 const updateVillage = async (req, res) => {
