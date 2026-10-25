@@ -1,7 +1,8 @@
-const express = require("express");
-const bcrypt = require("bcrypt");
-const jwt = require("jsonwebtoken");
-const prisma = require("../db");
+
+import express from "express";
+import bcrypt from "bcrypt";
+import jwt from "jsonwebtoken";
+import { prisma } from "../config/db.js";
 
 const router = express.Router();
 
@@ -26,7 +27,6 @@ router.post("/login", async (req, res) => {
       where: { email: email.trim().toLowerCase() }
     });
 
-    // Same error for incorrect email or password
     if (!user?.isActive) {
       return res.status(401).json({
         success: false,
@@ -48,6 +48,7 @@ router.post("/login", async (req, res) => {
 
     if (!process.env.JWT_SECRET) {
       console.error("JWT_SECRET is not configured");
+
       return res.status(500).json({
         success: false,
         message: "Authentication is unavailable"
@@ -74,7 +75,6 @@ router.post("/login", async (req, res) => {
         role: user.role
       }
     });
-
   } catch (error) {
     console.error("Login error:", error);
 
@@ -85,6 +85,4 @@ router.post("/login", async (req, res) => {
   }
 });
 
-module.exports = router;
-
-// JavaScript source code
+export default router;

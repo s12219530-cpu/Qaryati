@@ -1,7 +1,6 @@
-const test = require("node:test");
-const assert = require("node:assert/strict");
-const { authorize } = require("../src/middleware/auth");
-
+import test from "node:test";
+import assert from "node:assert/strict";
+import { authorize } from "../src/middleware/auth.js";
 // Helper function to test role permissions
 function checkAuthorization(role, allowedRoles) {
   const req = {

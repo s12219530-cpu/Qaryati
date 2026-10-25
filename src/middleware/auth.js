@@ -1,5 +1,6 @@
-const jwt = require("jsonwebtoken");
-const prisma = require("../db");
+
+import jwt from "jsonwebtoken";
+import { prisma } from "../config/db.js";
 
 async function authenticate(req, res, next) {
   try {
@@ -12,14 +13,14 @@ async function authenticate(req, res, next) {
       });
     }
 
-    const token = authorization.slice(7);
-
     if (!process.env.JWT_SECRET) {
       return res.status(500).json({
         success: false,
         message: "Authentication is unavailable"
       });
     }
+
+    const token = authorization.slice(7);
 
     const decoded = jwt.verify(token, process.env.JWT_SECRET, {
       algorithms: ["HS256"]
@@ -43,20 +44,20 @@ async function authenticate(req, res, next) {
 
     next();
   } catch (error) {
-  if (error instanceof jwt.JsonWebTokenError) {
-    return res.status(401).json({
+    if (error instanceof jwt.JsonWebTokenError) {
+      return res.status(401).json({
+        success: false,
+        message: "Invalid or expired token"
+      });
+    }
+
+    console.error("Authentication middleware error:", error);
+
+    return res.status(500).json({
       success: false,
-      message: "Invalid or expired token"
+      message: "Authentication failed"
     });
   }
-
-  console.error("Authentication middleware error:", error);
-
-  return res.status(500).json({
-    success: false,
-    message: "Authentication failed"
-  });
-}
 }
 
 function authorize(...allowedRoles) {
@@ -72,4 +73,4 @@ function authorize(...allowedRoles) {
   };
 }
 
-module.exports = { authenticate, authorize };
+export { authenticate, authorize };
