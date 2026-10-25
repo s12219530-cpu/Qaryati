@@ -1,22 +1,17 @@
-import { timingSafeEqual } from "node:crypto";
 
-const requireVillageWriteAccess = (req, res, next) => {
-  
+import { authenticate, authorize } from "../../middleware/auth.js";
 
-  // the cond for auth later 
+const requireVillageWriteAccess = [
+  authenticate,
+  authorize("ADMIN", "EDITOR")
+];
 
-  if (false) {
-    return res.status(503).json({
-      error: {
-        code: "WRITE_ACCESS_NOT_CONFIGURED",
-        message: "Village write access is not configured",
-      },
-    });
-  }
+const requireVillageDeleteAccess = [
+  authenticate,
+  authorize("ADMIN")
+];
 
-  // if authed go to the next function
-
-  next();
+export {
+  requireVillageWriteAccess,
+  requireVillageDeleteAccess
 };
-
-export { requireVillageWriteAccess };
