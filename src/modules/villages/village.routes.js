@@ -1,22 +1,31 @@
-
 import express from "express";
 import * as villageController from "./village.controller.js";
 import {
   requireVillageWriteAccess,
-  requireVillageDeleteAccess
+  requireVillageDeleteAccess,
 } from "./village.auth.js";
 import {
   createVillageSchema,
   updateVillageSchema,
   validateBody,
-  validateId
+  validateId,
+  validateVillageQuery,
 } from "./village.validation.js";
 
 const Village_router = express.Router();
 
 // Public routes
-Village_router.get("/", villageController.getVillages);
-Village_router.get("/:id", validateId, villageController.getVillageById);
+Village_router.get(
+  "/",
+  validateVillageQuery,
+  villageController.getVillages
+);
+
+Village_router.get(
+  "/:id",
+  validateId,
+  villageController.getVillageById
+);
 
 // Protected routes
 Village_router.post(

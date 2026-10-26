@@ -8,13 +8,16 @@ const createError = (status, code, message) => {
 };
 
 const handleWriteError = (error) => {
-
   if (error.code === "P2025") {
     throw createError(404, "NOT_FOUND", "Village not found");
   }
 
   if (error.code === "P2003") {
-    throw createError(409, "FOREIGN_KEY_CONFLICT", "Related data changed or prevents this operation");
+    throw createError(
+      409,
+      "FOREIGN_KEY_CONFLICT",
+      "Related data changed or prevents this operation"
+    );
   }
 
   throw error;
@@ -28,7 +31,9 @@ const requireGovernorate = async (id) => {
   }
 };
 
-const getAllVillages = async () => villageRepository.findAll();
+const getAllVillages = async (query = {}) => {
+  return villageRepository.findAll(query);
+};
 
 const getVillageById = async (id) => {
   const village = await villageRepository.findById(id);
@@ -72,4 +77,10 @@ const deleteVillage = async (id) => {
   }
 };
 
-export { getAllVillages, getVillageById, createVillage, updateVillage, deleteVillage };
+export {
+  getAllVillages,
+  getVillageById,
+  createVillage,
+  updateVillage,
+  deleteVillage,
+};
