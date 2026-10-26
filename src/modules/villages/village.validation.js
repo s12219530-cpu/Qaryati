@@ -21,6 +21,26 @@ const updateVillageSchema = createVillageSchema.partial().refine(
   { message: "At least one field is required" },
 );
 
+const positiveQueryInteger = (max) =>
+  z.string()
+    .regex(/^[1-9]\d*$/, "Must be a positive integer")
+    .transform(Number)
+    .pipe(z.number().int().positive().max(max));
+
+const villageQuerySchema = z.object({
+  search: z.string().trim().max(100).optional(),
+  governorateId: positiveQueryInteger(2147483647).optional(),
+  page: positiveQueryInteger(100000).default(1),
+  limit: positiveQueryInteger(100).default(10),
+  sortBy: z.enum([
+    "id",
+    "arabicName",
+    "englishName",
+    "createdAt",
+  ]).default("id"),
+  sortOrder: z.enum(["asc", "desc"]).default("asc"),
+}).strict();
+
 const validateBody = (schema) => (req, res, next) => {
   const result = schema.safeParse(req.body);
 
@@ -41,7 +61,10 @@ const validateBody = (schema) => (req, res, next) => {
 const validateId = (req, res, next) => {
   const id = req.params.id;
 
-  if (!/^[1-9]\d*$/.test(id) || !databaseId.safeParse(Number(id)).success) {
+  if (
+    !/^[1-9]\d*$/.test(id) ||
+    !databaseId.safeParse(Number(id)).success
+  ) {
     return res.status(400).json({
       error: {
         code: "VALIDATION_ERROR",
@@ -53,4 +76,28 @@ const validateId = (req, res, next) => {
   next();
 };
 
-export { createVillageSchema, updateVillageSchema, validateBody, validateId };
+const validateVillageQuery = (req, res, next) => {
+  const result = villageQuerySchema.safeParse(req.query);
+
+  if (!result.success) {
+    return res.status(400).json({
+      error: {
+        code: "VALIDATION_ERROR",
+        message: "Invalid village search parameters",
+        details: result.error.issues,
+      },
+    });
+  }
+
+  res.locals.villageQuery = result.data;
+  next();
+};
+
+export {
+  createVillageSchema,
+  updateVillageSchema,
+  villageQuerySchema,
+  validateBody,
+  validateId,
+  validateVillageQuery,
+};
