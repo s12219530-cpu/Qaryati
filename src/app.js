@@ -3,9 +3,11 @@ import { Village_router } from "./modules/villages/village.routes.js";
 import authRoutes from "./routes/auth.js";
 import villageRequestRoutes from "./modules/villageRequests/villageRequest.routes.js";
 import populationRoutes from "./modules/population/population.routes.js";
+import agricultureRoutes from "./modules/agriculture/agriculture.routes.js";
 const app = express();
 
 app.use(express.json());
+app.use("/api/v1/villages/:villageId/agriculture", agricultureRoutes);
 app.use("/api/v1/villages/:villageId/population", populationRoutes);
 // Authentication routes
 app.use("/api/v1/auth", authRoutes);
