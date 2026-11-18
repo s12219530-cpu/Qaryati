@@ -44,8 +44,8 @@ const findByVillageAndYear = async (villageId, year) => {
   });
 };
 
-const create = async (villageId, data) => {
-  return prisma.populationRecord.create({
+const create = async (villageId, data, db = prisma) => {
+  return db.populationRecord.create({
     data: {
       ...data,
       villageId,
@@ -54,8 +54,8 @@ const create = async (villageId, data) => {
   });
 };
 
-const update = async (villageId, recordId, data) => {
-  return prisma.populationRecord.update({
+const update = async (villageId, recordId, data, db = prisma) => {
+  return db.populationRecord.update({
     where: {
       id: recordId,
       villageId,
@@ -65,8 +65,8 @@ const update = async (villageId, recordId, data) => {
   });
 };
 
-const remove = async (villageId, recordId) => {
-  return prisma.populationRecord.delete({
+const remove = async (villageId, recordId, db = prisma) => {
+  return db.populationRecord.delete({
     where: {
       id: recordId,
       villageId,

@@ -1,4 +1,6 @@
 import * as populationRepository from "./population.repository.js";
+import * as auditService from "../audit/audit.service.js";
+import { withTransaction } from "../../config/db.js";
 
 const createError = (status, code, message) => {
   const error = new Error(message);
@@ -76,7 +78,7 @@ const getPopulationRecord = async (villageId, recordId) => {
   return record;
 };
 
-const createPopulationRecord = async (villageId, data) => {
+const createPopulationRecord = async (villageId, data, actorId) => {
   await requireVillage(villageId);
   await requireSource(data.sourceId);
 
@@ -94,14 +96,25 @@ const createPopulationRecord = async (villageId, data) => {
   }
 
   try {
-    return await populationRepository.create(villageId, data);
+    return await withTransaction(async (tx) => {
+      const result = await populationRepository.create(villageId, data, tx);
+
+      await auditService.record(tx, {
+        actorId,
+        action: auditService.AuditAction.CREATE,
+        entityType: "PopulationRecord",
+        after: result,
+      });
+
+      return result;
+    });
   } catch (error) {
     handleWriteError(error);
   }
 };
 
-const updatePopulationRecord = async (villageId, recordId, data) => {
-  await getPopulationRecord(villageId, recordId);
+const updatePopulationRecord = async (villageId, recordId, data, actorId) => {
+  const before = await getPopulationRecord(villageId, recordId);
 
   if (data.sourceId !== undefined) {
     await requireSource(data.sourceId);
@@ -123,21 +136,40 @@ const updatePopulationRecord = async (villageId, recordId, data) => {
   }
 
   try {
-    return await populationRepository.update(
-      villageId,
-      recordId,
-      data
-    );
+    return await withTransaction(async (tx) => {
+      const result = await populationRepository.update(villageId, recordId, data, tx);
+
+      await auditService.record(tx, {
+        actorId,
+        action: auditService.AuditAction.UPDATE,
+        entityType: "PopulationRecord",
+        before,
+        after: result,
+      });
+
+      return result;
+    });
   } catch (error) {
     handleWriteError(error);
   }
 };
 
-const deletePopulationRecord = async (villageId, recordId) => {
+const deletePopulationRecord = async (villageId, recordId, actorId) => {
   await getPopulationRecord(villageId, recordId);
 
   try {
-    return await populationRepository.remove(villageId, recordId);
+    return await withTransaction(async (tx) => {
+      const result = await populationRepository.remove(villageId, recordId, tx);
+
+      await auditService.record(tx, {
+        actorId,
+        action: auditService.AuditAction.DELETE,
+        entityType: "PopulationRecord",
+        before: result,
+      });
+
+      return result;
+    });
   } catch (error) {
     handleWriteError(error);
   }

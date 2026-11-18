@@ -50,7 +50,8 @@ const createEconomicActivity = async (req, res) => {
 
     const activity = await economyService.createEconomicActivity(
       villageId,
-      req.body
+      req.body,
+      req.user.id
     );
 
     return res
@@ -72,7 +73,8 @@ const updateEconomicActivity = async (req, res) => {
     const activity = await economyService.updateEconomicActivity(
       villageId,
       activityId,
-      req.body
+      req.body,
+      req.user.id
     );
 
     return res.status(200).json({ data: activity });
@@ -88,7 +90,8 @@ const deleteEconomicActivity = async (req, res) => {
 
     await economyService.deleteEconomicActivity(
       villageId,
-      activityId
+      activityId,
+      req.user.id
     );
 
     return res.status(200).json({

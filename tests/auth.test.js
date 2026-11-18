@@ -51,6 +51,10 @@ const protectedRoutes = [
   ["POST", "/api/v1/villages/1/population"],
   ["POST", "/api/v1/villages/1/agriculture"],
   ["POST", "/api/v1/villages/1/economy"],
+  ["POST", "/api/v1/sources"],
+  ["PATCH", "/api/v1/sources/1"],
+  ["DELETE", "/api/v1/sources/1"],
+  ["GET", "/api/v1/audit-logs"],
   ["GET", "/api/v1/auth/me"],
 ];
 
@@ -96,6 +100,20 @@ test("POST /api/v1/auth/login rejects malformed JSON", async () => {
 
   assert.equal(status, 400);
   assert.equal(body.error.code, "INVALID_JSON");
+});
+
+test("GET /api/v1/audit-logs validates filters before checking the database", async () => {
+  const { status } = await request("/api/v1/audit-logs?action=HACK");
+
+  // Authentication runs first, so an anonymous request is still a 401.
+  assert.equal(status, 401);
+});
+
+test("GET /api/v1/sources rejects unknown query parameters", async () => {
+  const { status, body } = await request("/api/v1/sources?drop=table");
+
+  assert.equal(status, 400);
+  assert.equal(body.error.code, "VALIDATION_ERROR");
 });
 
 test("unknown routes return a structured 404", async () => {

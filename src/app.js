@@ -4,6 +4,8 @@ import villageRoutes from "./modules/villages/village.routes.js";
 import populationRoutes from "./modules/population/population.routes.js";
 import agricultureRoutes from "./modules/agriculture/agriculture.routes.js";
 import economyRoutes from "./modules/economy/economy.routes.js";
+import sourceRoutes from "./modules/sources/source.routes.js";
+import auditRoutes from "./modules/audit/audit.routes.js";
 import { notFoundHandler, errorHandler } from "./middleware/errorHandler.js";
 
 const API_PREFIX = "/api/v1";
@@ -21,6 +23,8 @@ app.use(`${API_PREFIX}/villages`, villageRoutes);
 app.use(`${API_PREFIX}/villages/:villageId/population`, populationRoutes);
 app.use(`${API_PREFIX}/villages/:villageId/agriculture`, agricultureRoutes);
 app.use(`${API_PREFIX}/villages/:villageId/economy`, economyRoutes);
+app.use(`${API_PREFIX}/sources`, sourceRoutes);
+app.use(`${API_PREFIX}/audit-logs`, auditRoutes);
 
 app.use(notFoundHandler);
 app.use(errorHandler);

@@ -21,8 +21,8 @@ const findById = async (villageId, id) => {
   });
 };
 
-const create = async (villageId, data) => {
-  return prisma.economicActivity.create({
+const create = async (villageId, data, db = prisma) => {
+  return db.economicActivity.create({
     data: {
       villageId,
       name: data.name,
@@ -32,15 +32,15 @@ const create = async (villageId, data) => {
   });
 };
 
-const update = async (villageId, id, data) => {
-  return prisma.economicActivity.update({
+const update = async (villageId, id, data, db = prisma) => {
+  return db.economicActivity.update({
     where: { id, villageId },
     data,
   });
 };
 
-const remove = async (villageId, id) => {
-  return prisma.economicActivity.delete({
+const remove = async (villageId, id, db = prisma) => {
+  return db.economicActivity.delete({
     where: { id, villageId },
   });
 };

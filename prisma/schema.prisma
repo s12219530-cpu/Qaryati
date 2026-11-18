@@ -296,17 +296,29 @@ enum Role {
 // ======================================================
 
 model AuditLog {
-  id          Int      @id @default(autoincrement())
-  action      String
+  id          Int         @id @default(autoincrement())
+  action      AuditAction
   entityType  String
   entityId    Int?
   description String?
+  // Field-level changes: { after } on create, { before } on delete,
+  // { field: { from, to } } on update/approve/reject.
+  changes     Json?
 
   userId      Int?
-  user        User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  user        User?       @relation(fields: [userId], references: [id], onDelete: SetNull)
 
-  createdAt   DateTime @default(now())
+  createdAt   DateTime    @default(now())
 
   @@index([userId])
   @@index([entityType, entityId])
+  @@index([createdAt])
+}
+
+enum AuditAction {
+  CREATE
+  UPDATE
+  DELETE
+  APPROVE
+  REJECT
 }

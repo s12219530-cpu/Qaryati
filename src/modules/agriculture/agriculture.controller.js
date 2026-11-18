@@ -51,7 +51,8 @@ const createAgriculturalProduct = async (req, res) => {
 
     const product = await agricultureService.createAgriculturalProduct(
       villageId,
-      req.body
+      req.body,
+      req.user.id
     );
 
     return res
@@ -73,7 +74,8 @@ const updateAgriculturalProduct = async (req, res) => {
     const product = await agricultureService.updateAgriculturalProduct(
       villageId,
       productId,
-      req.body
+      req.body,
+      req.user.id
     );
 
     return res.status(200).json({ data: product });
@@ -89,7 +91,8 @@ const deleteAgriculturalProduct = async (req, res) => {
 
     await agricultureService.deleteAgriculturalProduct(
       villageId,
-      productId
+      productId,
+      req.user.id
     );
 
     return res.status(200).json({
