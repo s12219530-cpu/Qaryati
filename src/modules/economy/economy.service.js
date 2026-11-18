@@ -1,4 +1,6 @@
 import * as economyRepository from "./economy.repository.js";
+import * as auditService from "../audit/audit.service.js";
+import { withTransaction } from "../../config/db.js";
 
 const createError = (status, code, message) => {
   const error = new Error(message);
@@ -60,11 +62,22 @@ const getEconomicActivity = async (villageId, activityId) => {
   return activity;
 };
 
-const createEconomicActivity = async (villageId, data) => {
+const createEconomicActivity = async (villageId, data, actorId) => {
   await requireVillage(villageId);
 
   try {
-    return await economyRepository.create(villageId, data);
+    return await withTransaction(async (tx) => {
+      const result = await economyRepository.create(villageId, data, tx);
+
+      await auditService.record(tx, {
+        actorId,
+        action: auditService.AuditAction.CREATE,
+        entityType: "EconomicActivity",
+        after: result,
+      });
+
+      return result;
+    });
   } catch (error) {
     handleWriteError(error);
   }
@@ -73,26 +86,46 @@ const createEconomicActivity = async (villageId, data) => {
 const updateEconomicActivity = async (
   villageId,
   activityId,
-  data
+  data,
+  actorId
 ) => {
-  await getEconomicActivity(villageId, activityId);
+  const before = await getEconomicActivity(villageId, activityId);
 
   try {
-    return await economyRepository.update(
-      villageId,
-      activityId,
-      data
-    );
+    return await withTransaction(async (tx) => {
+      const result = await economyRepository.update(villageId, activityId, data, tx);
+
+      await auditService.record(tx, {
+        actorId,
+        action: auditService.AuditAction.UPDATE,
+        entityType: "EconomicActivity",
+        before,
+        after: result,
+      });
+
+      return result;
+    });
   } catch (error) {
     handleWriteError(error);
   }
 };
 
-const deleteEconomicActivity = async (villageId, activityId) => {
+const deleteEconomicActivity = async (villageId, activityId, actorId) => {
   await getEconomicActivity(villageId, activityId);
 
   try {
-    return await economyRepository.remove(villageId, activityId);
+    return await withTransaction(async (tx) => {
+      const result = await economyRepository.remove(villageId, activityId, tx);
+
+      await auditService.record(tx, {
+        actorId,
+        action: auditService.AuditAction.DELETE,
+        entityType: "EconomicActivity",
+        before: result,
+      });
+
+      return result;
+    });
   } catch (error) {
     handleWriteError(error);
   }

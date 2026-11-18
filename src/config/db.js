@@ -47,4 +47,10 @@ const disconnectDB = async () => {
 };
 
 
-export {prisma,connectDB,disconnectDB};
+/**
+ * Runs `work(tx)` in one database transaction: everything inside commits
+ * together or rolls back together (e.g. a write and its audit entry).
+ */
+const withTransaction = (work) => prisma.$transaction(work);
+
+export { prisma, connectDB, disconnectDB, withTransaction };

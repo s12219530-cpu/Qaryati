@@ -17,9 +17,13 @@ src/
 │   ├── auth.js            authenticate (JWT) and authorize(...roles)
 │   ├── validate.js        Zod validation → req.validated.{body,query,params}
 │   └── errorHandler.js    Consistent { error: { code, message, details? } }
-├── utils/AppError.js      Expected, client-facing errors
+├── utils/
+│   ├── AppError.js        Expected, client-facing errors
+│   └── pagination.js      Shared page/limit parsing and response metadata
 └── modules/
     ├── auth/              register, login, me
+    ├── audit/             read-only audit trail of every data change
+    ├── sources/           references cited by population and history data
     ├── villages/          villages + submission/approval workflow
     ├── population/
     ├── agriculture/
@@ -118,8 +122,8 @@ The user is reloaded on every request, so deactivating an account or changing a 
 | Role | Can |
 | --- | --- |
 | `VIEWER` | Submit villages, see their own submissions |
-| `EDITOR` | + edit villages and their population / agriculture / economy data |
-| `ADMIN` | + approve/reject submissions, delete data |
+| `EDITOR` | + edit villages and their population / agriculture / economy data, create and edit sources |
+| `ADMIN` | + approve/reject submissions, delete data, read the audit log |
 
 ## Village API
 
@@ -161,6 +165,40 @@ Approving or rejecting a village that is no longer `PENDING` returns `409 ALREAD
 
 Unknown fields are rejected. Moderation fields (`status`, `submittedById`, reviewer data) cannot be set by clients and are hidden from public responses.
 
+## Sources API
+
+Sources record where historical and population data comes from. Population records must cite one.
+
+| Method | Path | Access | Result |
+| --- | --- | --- | --- |
+| `GET` | `/api/v1/sources` | Public | Paginated list. `search` matches title, author, or publisher; `sortBy` is `id`, `title`, `publicationYear`, or `createdAt` |
+| `GET` | `/api/v1/sources/:id` | Public | One source plus `usage`, the number of records that cite it |
+| `POST` | `/api/v1/sources` | `ADMIN`, `EDITOR` | `201` with the created source |
+| `PATCH` | `/api/v1/sources/:id` | `ADMIN`, `EDITOR` | Update any subset of fields |
+| `DELETE` | `/api/v1/sources/:id` | `ADMIN` | Only if nothing cites it, otherwise `409 SOURCE_IN_USE` |
+
+Fields: `title` (required), `author`, `publisher`, `url` (http or https), `publicationYear` (not in the future), `notes`.
+
+A cited source can't be deleted, because that would silently remove the provenance from the records that cite it. Re-point or remove those records first.
+
+## Audit log
+
+Every create, update, delete, approve, and reject on villages, sources, population, agriculture, and economy writes an audit entry **in the same database transaction** as the change. Either both are saved or neither is.
+
+Each entry stores who made the change (`userId`), when (`createdAt`), what (`entityType`, `entityId`, `action`), and `changes`:
+
+| Action | `changes` |
+| --- | --- |
+| `CREATE` | `{ "after": { ...new record } }` |
+| `DELETE` | `{ "before": { ...removed record } }` |
+| `UPDATE`, `APPROVE`, `REJECT` | Only changed fields: `{ "englishName": { "from": "Beita", "to": "Beita Town" } }` |
+
+| Method | Path | Access | Result |
+| --- | --- | --- | --- |
+| `GET` | `/api/v1/audit-logs` | `ADMIN` | Paginated, newest first. Filters: `entityType`, `entityId`, `userId`, `action`, `from`, `to` (ISO 8601), `sortOrder` |
+
+For example, `GET /api/v1/audit-logs?entityType=Village&entityId=12` returns a village's full history. The log is read-only; the API has no way to edit or delete entries.
+
 ### Errors
 
 All errors share one format:
@@ -175,7 +213,7 @@ All errors share one format:
 | `401` | `UNAUTHORIZED`: missing, invalid, or expired token |
 | `403` | `FORBIDDEN`: role not allowed |
 | `404` | `NOT_FOUND`, `ROUTE_NOT_FOUND` |
-| `409` | `ALREADY_REVIEWED`, `EMAIL_TAKEN`, `FOREIGN_KEY_CONFLICT` |
+| `409` | `ALREADY_REVIEWED`, `EMAIL_TAKEN`, `SOURCE_IN_USE`, `DUPLICATE_RECORD`, `FOREIGN_KEY_CONFLICT` |
 | `413` | `PAYLOAD_TOO_LARGE` |
 | `500` | `INTERNAL_SERVER_ERROR` |
 
@@ -185,8 +223,8 @@ All errors share one format:
 npm test
 ```
 
-Tests use Node's built-in runner. They cover authentication on every protected route, role checks, validation, and the error format, and they need no database.
+Tests use Node's built-in runner. They cover authentication on every protected route, role checks, validation, the error format, and how audit entries describe changes. They need no database.
 
 ## Remaining course work
 
-Audit logging of changes, village search by alternative names, remaining resource APIs (landmarks, heritage, facilities, sources), external API integration, raw SQL use cases, Docker, API documentation, ERD, ADRs, and load tests.
+Village search by alternative names, remaining resource APIs (alternative names, historical events, landmarks, heritage, facilities, governorates), external API integration, raw SQL use cases, Docker, API documentation, ERD, ADRs, and load tests.

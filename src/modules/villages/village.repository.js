@@ -1,4 +1,5 @@
 import { prisma } from "../../config/db.js";
+import { toPrismaPage } from "../../utils/pagination.js";
 
 // Moderation details are internal; public endpoints never expose them.
 const PUBLIC_OMIT = {
@@ -37,8 +38,7 @@ const findPage = async (
       prisma.village.findMany({
         where,
         orderBy: buildOrderBy(sortBy, sortOrder),
-        skip: (page - 1) * limit,
-        take: limit,
+        ...toPrismaPage({ page, limit }),
         ...(publicView && { omit: PUBLIC_OMIT }),
       }),
       prisma.village.count({ where }),
@@ -49,8 +49,8 @@ const findPage = async (
   return { villages, total };
 };
 
-const findById = (id) =>
-  prisma.village.findUnique({ where: { id } });
+const findById = (id, db = prisma) =>
+  db.village.findUnique({ where: { id } });
 
 const findApprovedById = (id) =>
   prisma.village.findUnique({
@@ -61,27 +61,27 @@ const findApprovedById = (id) =>
 const governorateExists = async (id) =>
   (await prisma.governorate.count({ where: { id } })) > 0;
 
-const create = (data) =>
-  prisma.village.create({ data });
+const create = (data, db = prisma) =>
+  db.village.create({ data });
 
-const update = (id, data) =>
-  prisma.village.update({ where: { id }, data });
+const update = (id, data, db = prisma) =>
+  db.village.update({ where: { id }, data });
 
-const remove = (id) =>
-  prisma.village.delete({ where: { id } });
+const remove = (id, db = prisma) =>
+  db.village.delete({ where: { id } });
 
 /**
  * Atomically moves a PENDING village to a reviewed state. The status
  * condition in the WHERE clause prevents two admins reviewing it twice.
  * Returns the updated village, or null when nothing was PENDING.
  */
-const reviewPending = async (id, reviewData) => {
-  const { count } = await prisma.village.updateMany({
+const reviewPending = async (id, reviewData, db = prisma) => {
+  const { count } = await db.village.updateMany({
     where: { id, status: "PENDING" },
     data: { ...reviewData, reviewedAt: new Date() },
   });
 
-  return count === 1 ? findById(id) : null;
+  return count === 1 ? findById(id, db) : null;
 };
 
 export {

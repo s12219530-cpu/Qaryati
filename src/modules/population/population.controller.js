@@ -51,7 +51,8 @@ const createPopulationRecord = async (req, res) => {
 
     const record = await populationService.createPopulationRecord(
       villageId,
-      req.body
+      req.body,
+      req.user.id
     );
 
     return res
@@ -71,7 +72,8 @@ const updatePopulationRecord = async (req, res) => {
     const record = await populationService.updatePopulationRecord(
       villageId,
       recordId,
-      req.body
+      req.body,
+      req.user.id
     );
 
     return res.status(200).json({ data: record });
@@ -87,7 +89,8 @@ const deletePopulationRecord = async (req, res) => {
 
     await populationService.deletePopulationRecord(
       villageId,
-      recordId
+      recordId,
+      req.user.id
     );
 
     return res.status(200).json({

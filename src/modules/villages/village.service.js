@@ -1,5 +1,11 @@
 import * as villageRepository from "./village.repository.js";
+import * as auditService from "../audit/audit.service.js";
+import { withTransaction } from "../../config/db.js";
 import { AppError } from "../../utils/AppError.js";
+import { buildPaginationMeta } from "../../utils/pagination.js";
+
+const ENTITY = "Village";
+const { AuditAction } = auditService;
 
 const villageNotFound = () => AppError.notFound("Village not found");
 
@@ -16,9 +22,10 @@ const mapWriteError = (error) => {
   return error;
 };
 
-const withWriteErrors = async (operation) => {
+/** Runs `work(tx)` in a transaction and maps Prisma errors to API errors. */
+const inTransaction = async (work) => {
   try {
-    return await operation();
+    return await withTransaction(work);
   } catch (error) {
     throw mapWriteError(error);
   }
@@ -33,15 +40,7 @@ const requireGovernorate = async (governorateId) => {
 const paginate = async (query, options) => {
   const { villages, total } = await villageRepository.findPage(query, options);
 
-  return {
-    villages,
-    pagination: {
-      total,
-      page: query.page,
-      limit: query.limit,
-      totalPages: Math.ceil(total / query.limit),
-    },
-  };
+  return { villages, pagination: buildPaginationMeta(total, query) };
 };
 
 // ---------- Reads ----------
@@ -68,52 +67,95 @@ const getApprovedVillage = async (id) => {
 const submitVillage = async (data, submitterId) => {
   await requireGovernorate(data.governorateId);
 
-  return withWriteErrors(() =>
-    villageRepository.create({
-      ...data,
-      status: "PENDING",
-      submittedById: submitterId,
-    })
-  );
+  return inTransaction(async (tx) => {
+    const village = await villageRepository.create(
+      { ...data, status: "PENDING", submittedById: submitterId },
+      tx
+    );
+
+    await auditService.record(tx, {
+      actorId: submitterId,
+      action: AuditAction.CREATE,
+      entityType: ENTITY,
+      after: village,
+    });
+
+    return village;
+  });
 };
 
-const updateVillage = async (id, data) => {
-  if (!(await villageRepository.findById(id))) throw villageNotFound();
-
+const updateVillage = async (id, data, actorId) => {
   if (data.governorateId !== undefined) {
     await requireGovernorate(data.governorateId);
   }
 
-  return withWriteErrors(() => villageRepository.update(id, data));
+  return inTransaction(async (tx) => {
+    const before = await villageRepository.findById(id, tx);
+    if (!before) throw villageNotFound();
+
+    const village = await villageRepository.update(id, data, tx);
+
+    await auditService.record(tx, {
+      actorId,
+      action: AuditAction.UPDATE,
+      entityType: ENTITY,
+      before,
+      after: village,
+    });
+
+    return village;
+  });
 };
 
-const deleteVillage = (id) =>
-  withWriteErrors(() => villageRepository.remove(id));
+const deleteVillage = (id, actorId) =>
+  inTransaction(async (tx) => {
+    const before = await villageRepository.remove(id, tx);
+
+    await auditService.record(tx, {
+      actorId,
+      action: AuditAction.DELETE,
+      entityType: ENTITY,
+      before,
+      description: "Cascades to the village's population, agriculture, and economy records",
+    });
+  });
 
 // ---------- Moderation ----------
 
-const review = async (id, reviewData) => {
-  const village = await villageRepository.reviewPending(id, reviewData);
+const review = (id, reviewerId, action, reviewData) =>
+  inTransaction(async (tx) => {
+    const before = await villageRepository.findById(id, tx);
+    if (!before) throw villageNotFound();
 
-  if (village) return village;
+    const village = await villageRepository.reviewPending(id, reviewData, tx);
 
-  if (!(await villageRepository.findById(id))) throw villageNotFound();
+    if (!village) {
+      throw AppError.conflict(
+        "ALREADY_REVIEWED",
+        "Only pending villages can be approved or rejected"
+      );
+    }
 
-  throw AppError.conflict(
-    "ALREADY_REVIEWED",
-    "Only pending villages can be approved or rejected"
-  );
-};
+    await auditService.record(tx, {
+      actorId: reviewerId,
+      action,
+      entityType: ENTITY,
+      before,
+      after: village,
+    });
+
+    return village;
+  });
 
 const approveVillage = (id, reviewerId) =>
-  review(id, {
+  review(id, reviewerId, AuditAction.APPROVE, {
     status: "APPROVED",
     reviewedById: reviewerId,
     rejectionReason: null,
   });
 
 const rejectVillage = (id, reviewerId, reason) =>
-  review(id, {
+  review(id, reviewerId, AuditAction.REJECT, {
     status: "REJECTED",
     reviewedById: reviewerId,
     rejectionReason: reason,

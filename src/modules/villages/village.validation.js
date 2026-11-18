@@ -1,21 +1,19 @@
 import { z } from "zod";
+import {
+  MAX_DATABASE_ID,
+  positiveIntegerString,
+  paginationQueryFields,
+} from "../../utils/pagination.js";
 
-const MAX_DATABASE_ID = 2147483647;
 const VILLAGE_STATUSES = ["PENDING", "APPROVED", "REJECTED"];
 
 const databaseId = z.number().int().positive().max(MAX_DATABASE_ID);
 const optionalText = z.string().trim().nullable().optional();
 
-const positiveIntegerString = (max) =>
-  z.string()
-    .regex(/^[1-9]\d*$/, "Must be a positive integer")
-    .transform(Number)
-    .pipe(z.number().int().positive().max(max));
-
 // ---------- Params ----------
 
 const villageIdParamsSchema = z.object({
-  id: positiveIntegerString(MAX_DATABASE_ID),
+  id: positiveIntegerString(),
 });
 
 // ---------- Bodies ----------
@@ -46,11 +44,10 @@ const rejectVillageSchema = z.object({
 
 const villageListQuerySchema = z.object({
   search: z.string().trim().max(100).optional(),
-  governorateId: positiveIntegerString(MAX_DATABASE_ID).optional(),
-  page: positiveIntegerString(100000).default(1),
-  limit: positiveIntegerString(100).default(10),
+  governorateId: positiveIntegerString().optional(),
   sortBy: z.enum(["id", "arabicName", "englishName", "createdAt"]).default("id"),
   sortOrder: z.enum(["asc", "desc"]).default("asc"),
+  ...paginationQueryFields,
 }).strict();
 
 const mySubmissionsQuerySchema = villageListQuerySchema.extend({

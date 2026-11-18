@@ -39,7 +39,8 @@ const submitVillage = async (req, res) => {
 const updateVillage = async (req, res) => {
   const village = await villageService.updateVillage(
     req.validated.params.id,
-    req.validated.body
+    req.validated.body,
+    req.user.id
   );
 
   return res.status(200).json({ data: village });
@@ -48,7 +49,7 @@ const updateVillage = async (req, res) => {
 const deleteVillage = async (req, res) => {
   const { id } = req.validated.params;
 
-  await villageService.deleteVillage(id);
+  await villageService.deleteVillage(id, req.user.id);
 
   return res.status(200).json({
     message: "Village deleted successfully",

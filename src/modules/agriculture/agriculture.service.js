@@ -1,4 +1,6 @@
 import * as agricultureRepository from "./agriculture.repository.js";
+import * as auditService from "../audit/audit.service.js";
+import { withTransaction } from "../../config/db.js";
 
 const createError = (status, code, message) => {
   const error = new Error(message);
@@ -62,11 +64,22 @@ const getAgriculturalProduct = async (villageId, productId) => {
   return product;
 };
 
-const createAgriculturalProduct = async (villageId, data) => {
+const createAgriculturalProduct = async (villageId, data, actorId) => {
   await requireVillage(villageId);
 
   try {
-    return await agricultureRepository.create(villageId, data);
+    return await withTransaction(async (tx) => {
+      const result = await agricultureRepository.create(villageId, data, tx);
+
+      await auditService.record(tx, {
+        actorId,
+        action: auditService.AuditAction.CREATE,
+        entityType: "AgriculturalProduct",
+        after: result,
+      });
+
+      return result;
+    });
   } catch (error) {
     handleWriteError(error);
   }
@@ -75,29 +88,46 @@ const createAgriculturalProduct = async (villageId, data) => {
 const updateAgriculturalProduct = async (
   villageId,
   productId,
-  data
+  data,
+  actorId
 ) => {
-  await getAgriculturalProduct(villageId, productId);
+  const before = await getAgriculturalProduct(villageId, productId);
 
   try {
-    return await agricultureRepository.update(
-      villageId,
-      productId,
-      data
-    );
+    return await withTransaction(async (tx) => {
+      const result = await agricultureRepository.update(villageId, productId, data, tx);
+
+      await auditService.record(tx, {
+        actorId,
+        action: auditService.AuditAction.UPDATE,
+        entityType: "AgriculturalProduct",
+        before,
+        after: result,
+      });
+
+      return result;
+    });
   } catch (error) {
     handleWriteError(error);
   }
 };
 
-const deleteAgriculturalProduct = async (villageId, productId) => {
+const deleteAgriculturalProduct = async (villageId, productId, actorId) => {
   await getAgriculturalProduct(villageId, productId);
 
   try {
-    return await agricultureRepository.remove(
-      villageId,
-      productId
-    );
+    return await withTransaction(async (tx) => {
+      const result = await agricultureRepository.remove(villageId, productId, tx);
+
+      await auditService.record(tx, {
+        actorId,
+        action: auditService.AuditAction.DELETE,
+        entityType: "AgriculturalProduct",
+        before: result,
+      });
+
+      return result;
+    });
   } catch (error) {
     handleWriteError(error);
   }
