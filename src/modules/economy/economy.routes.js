@@ -1,10 +1,7 @@
 import express from "express";
 import * as economyController from "./economy.controller.js";
 
-import {
-  requireVillageWriteAccess,
-  requireVillageDeleteAccess,
-} from "../villages/village.auth.js";
+import { authenticate, authorize } from "../../middleware/auth.js";
 
 import {
   createEconomySchema,
@@ -32,14 +29,16 @@ economyRoutes.get(
 // ADMIN and EDITOR
 economyRoutes.post(
   "/",
-  ...requireVillageWriteAccess,
+  authenticate,
+  authorize("ADMIN", "EDITOR"),
   validateBody(createEconomySchema),
   economyController.createEconomicActivity
 );
 
 economyRoutes.patch(
   "/:activityId",
-  ...requireVillageWriteAccess,
+  authenticate,
+  authorize("ADMIN", "EDITOR"),
   validateIds,
   validateBody(updateEconomySchema),
   economyController.updateEconomicActivity
@@ -48,7 +47,8 @@ economyRoutes.patch(
 // ADMIN only
 economyRoutes.delete(
   "/:activityId",
-  ...requireVillageDeleteAccess,
+  authenticate,
+  authorize("ADMIN"),
   validateIds,
   economyController.deleteEconomicActivity
 );

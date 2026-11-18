@@ -1,8 +1,9 @@
 import { prisma } from "../../config/db.js";
 
+// Sub-resources can only be attached to publicly visible villages.
 const findVillageById = async (id) => {
   return prisma.village.findUnique({
-    where: { id },
+    where: { id, status: "APPROVED" },
     select: { id: true },
   });
 };

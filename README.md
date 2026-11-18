@@ -7,40 +7,30 @@ The village module supports listing, retrieving, creating, updating, and deletin
 ## Project structure
 
 ```text
-Qaryati/
-├── prisma/
-│   ├── schema.prisma
-│   └── migrations/
-├── prisma7.config.ts
-├── src/
-│   ├── app.js                         Express application and error handling
-│   ├── server.js                      Database connection and server startup
-│   ├── config/
-│   │   └── db.js                      Shared Prisma client and connection helpers
-│   └── modules/
-│       ├── villages/
-│       │   ├── village.routes.js      Routes and validation middleware
-│       │   ├── village.auth.js        Shared token check for write access
-│       │   ├── village.controller.js  HTTP responses
-│       │   ├── village.service.js     Resource checks and operation rules
-│       │   ├── village.repository.js  Database queries
-│       │   └── village.validation.js  Request body and ID validation
-│       └── population/               Future population API
-├── tests/
-│   ├── unit/
-│   ├── integration/
-│   └── performance/
-└── docs/
-    └── schema-review.md              Earlier schema review
+src/
+├── app.js                 Express app: routes, 404 + global error handler
+├── server.js              DB connection and server startup
+├── config/
+│   ├── db.js              Shared Prisma client
+│   └── env.js             Validated JWT / password settings
+├── middleware/
+│   ├── auth.js            authenticate (JWT) and authorize(...roles)
+│   ├── validate.js        Zod validation → req.validated.{body,query,params}
+│   └── errorHandler.js    Consistent { error: { code, message, details? } }
+├── utils/AppError.js      Expected, client-facing errors
+└── modules/
+    ├── auth/              register, login, me
+    ├── villages/          villages + submission/approval workflow
+    ├── population/
+    ├── agriculture/
+    └── economy/
 ```
 
-Each feature keeps its routes, controller, service, repository, and validation together. Requests flow through these layers:
+Every module has the same five files: `*.routes.js`, `*.controller.js`, `*.service.js`, `*.repository.js`, `*.validation.js`.
 
 ```text
-HTTP request → routes + write access + validation → controller → service → repository → Prisma → PostgreSQL
+HTTP request → routes (auth + validation) → controller → service → repository → Prisma → PostgreSQL
 ```
-
-Controllers handle HTTP responses, services coordinate village operations, and repositories own database access. This keeps database queries out of request handlers and makes village behavior easier to test. `app.js` composes the application separately from `server.js`, which connects to the database before listening for requests.
 
 ## Local setup
 
@@ -57,18 +47,17 @@ Use Node.js 22.12 or later in the 22.x release line, or Node.js 24 or later, npm
    ```dotenv
    DATABASE_URL="postgresql://qaryati_user:replace_me@localhost:5432/qaryati?schema=public"
    PORT=3000
-   VILLAGE_WRITE_TOKEN=""
+   JWT_SECRET="<at least 32 random characters>"
+   JWT_EXPIRES_IN="1h"
    ```
 
-   Replace the connection details with your PostgreSQL credentials. URL-encode special characters in the username and password, for example `@` as `%40`. The configured database user must have a password. Keep `.env` out of version control.
-
-   To enable village creation, updates, and deletion, generate a random token locally:
+   See `.env.example` for every variable. Generate a JWT secret with:
 
    ```sh
-   node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"
+   node -e "console.log(require('node:crypto').randomBytes(48).toString('hex'))"
    ```
 
-   Set `VILLAGE_WRITE_TOKEN` to that generated value. The token must contain at least 32 characters; leaving it empty or shorter disables write operations. Keep it private and send it only to your own API. Restart the server after changing `.env`.
+   The server refuses to start if `JWT_SECRET` is missing or shorter than 32 characters. Keep `.env` out of version control.
 
 3. Generate the Prisma client:
 
@@ -101,126 +90,103 @@ Use Node.js 22.12 or later in the 22.x release line, or Node.js 24 or later, npm
 
    The default address is `http://localhost:3000`; `PORT` overrides the port. Use `npm start` to run without automatic restarts.
 
-## Village API
+## Authentication
 
-The canonical base path is `/api/v1/villages`. The existing `/v1/villages` path remains available as an alias. Reads are public. All `POST`, `PATCH`, and `DELETE` requests require `Authorization: Bearer <your-local-token>`, using the configured `VILLAGE_WRITE_TOKEN`. Send JSON request bodies with `Content-Type: application/json`.
+JWT bearer tokens (HS256). Register or log in to get an `accessToken`, then send it as `Authorization: Bearer <token>`.
 
-This token is a temporary, shared credential for village write access. It does not identify individual users or implement the course's user roles and per-user audit history.
-
-| Method | Path | Result |
-| --- | --- | --- |
-| `GET` | `/api/v1/villages` | `200` with the village list |
-| `GET` | `/api/v1/villages/:id` | `200` with one village |
-| `POST` | `/api/v1/villages` | `201` with the created village and a `Location` header |
-| `PATCH` | `/api/v1/villages/:id` | `200` with the updated village |
-| `DELETE` | `/api/v1/villages/:id` | `200` with a JSON confirmation and the deleted village ID |
-
-All village responses use JSON. Successful reads and writes use a `{ "data": ... }` response envelope; deletion also includes a confirmation message. The `Location` header uses the canonical `/api/v1/villages/:id` path. The list endpoint currently has no search, filtering, pagination, or sorting controls.
-
-### Create a village
-
-`POST /api/v1/villages` requires `arabicName`, `englishName`, and `governorateId`. Use an existing governorate ID in place of the example value:
-
-```http
-POST /api/v1/villages
-Authorization: Bearer <your-local-token>
-Content-Type: application/json
-
-{
-  "arabicName": "قرية تجريبية",
-  "englishName": "Example Village",
-  "governorateId": 1,
-  "latitude": 32.0,
-  "longitude": 35.0,
-  "locationDescription": "Example description for a development record"
-}
-```
-
-| Field | Accepted value |
-| --- | --- |
-| `arabicName`, `englishName` | Required, nonempty strings |
-| `governorateId` | Required positive integer referencing an existing governorate |
-| `nameOrigin`, `locationDescription`, `historicalOverview` | Optional text or `null` |
-| `latitude` | Optional number from −90 to 90, or `null` |
-| `longitude` | Optional number from −180 to 180, or `null` |
-| `elevation` | Optional finite number or `null`; negative elevations are allowed |
-| `landArea` | Optional nonnegative finite number or `null` |
-
-Use these field names exactly; `nameAr` and `nameEn` are not accepted. Body values for numeric fields must be JSON numbers, not quoted strings. IDs must be positive integers no greater than `2147483647`. The API rejects unknown fields, nested relation writes, and client-supplied IDs or timestamps.
-
-### Update a village
-
-`PATCH /api/v1/villages/:id` accepts one or more of the same editable fields. Omitted fields retain their existing values. Set an optional field to `null` to clear it:
-
-```http
-PATCH /api/v1/villages/123
-Authorization: Bearer <your-local-token>
-Content-Type: application/json
-
-{
-  "englishName": "Updated Example Village",
-  "nameOrigin": null
-}
-```
-
-An empty object is invalid. Required fields cannot be cleared with `null`; a changed `governorateId` must reference an existing governorate.
-
-Replace `123` with the ID of the village you intend to update.
-
-### Delete a village
-
-`DELETE /api/v1/villages/:id` permanently removes the village. Under the current database schema, deletion also cascades to its alternative names, population records, historical events, landmarks, heritage items, agricultural products, economic activities, and public facilities. A successful response is `200 OK` with JSON:
+| Method | Path | Access | Result |
+| --- | --- | --- | --- |
+| `POST` | `/api/v1/auth/register` | Public | `201` user + token. New accounts get the `VIEWER` role |
+| `POST` | `/api/v1/auth/login` | Public | `200` user + token |
+| `GET` | `/api/v1/auth/me` | Authenticated | `200` current user |
 
 ```json
 {
-  "message": "Village deleted successfully",
-  "data": { "id": 123 }
-}
-```
-
-```http
-DELETE /api/v1/villages/123
-Authorization: Bearer <your-local-token>
-```
-
-Replace `123` with the ID of the village you intend to delete. No request body is needed.
-
-### Errors
-
-Errors use a consistent JSON envelope:
-
-```json
-{
-  "error": {
-    "code": "VALIDATION_ERROR",
-    "message": "Invalid request data",
-    "details": []
+  "data": {
+    "user": { "id": 2, "name": "Sara", "email": "sara@example.com", "role": "VIEWER" },
+    "accessToken": "eyJhbGciOi...",
+    "tokenType": "Bearer",
+    "expiresIn": "1h"
   }
 }
 ```
 
-The code and message describe the failure; validation responses may also include `details`.
+The user is reloaded on every request, so deactivating an account or changing a role takes effect immediately. Passwords are hashed with bcrypt (8–72 characters).
 
-| Status | Meaning |
+### Roles
+
+| Role | Can |
 | --- | --- |
-| `400` | Invalid ID, malformed JSON, or invalid request body |
-| `401` | Missing or incorrect Bearer token (`UNAUTHORIZED`) |
-| `404` | Village or referenced governorate does not exist |
-| `409` | A database relationship conflict prevents the operation |
-| `413` | Request body exceeds the JSON parser's size limit |
-| `500` | Unexpected server error |
-| `503` | Write access is disabled because `VILLAGE_WRITE_TOKEN` is missing or too short (`WRITE_ACCESS_NOT_CONFIGURED`) |
+| `VIEWER` | Submit villages, see their own submissions |
+| `EDITOR` | + edit villages and their population / agriculture / economy data |
+| `ADMIN` | + approve/reject submissions, delete data |
 
-## Tests and database checks
+## Village API
+
+Villages go through a moderation workflow. Any authenticated user can submit one; it starts as `PENDING` and is only publicly visible once an `ADMIN` approves it. Population, agriculture, and economy records can only be attached to approved villages.
+
+```text
+POST /villages ──► PENDING ──approve──► APPROVED (public)
+                      └─────reject────► REJECTED (with reason)
+```
+
+| Method | Path | Access | Result |
+| --- | --- | --- | --- |
+| `GET` | `/api/v1/villages` | Public | Approved villages, paginated |
+| `GET` | `/api/v1/villages/:id` | Public | One approved village |
+| `POST` | `/api/v1/villages` | Authenticated | `201`, village created as `PENDING` |
+| `GET` | `/api/v1/villages/mine` | Authenticated | Your own submissions (any status) |
+| `GET` | `/api/v1/villages/review-queue` | `ADMIN` | Submissions by status (default `PENDING`) |
+| `PATCH` | `/api/v1/villages/:id/approve` | `ADMIN` | `PENDING` → `APPROVED` |
+| `PATCH` | `/api/v1/villages/:id/reject` | `ADMIN` | `PENDING` → `REJECTED`, body `{ "reason": "..." }` |
+| `PATCH` | `/api/v1/villages/:id` | `ADMIN`, `EDITOR` | Update village fields |
+| `DELETE` | `/api/v1/villages/:id` | `ADMIN` | Delete village (cascades to its sub-resources) |
+
+List endpoints accept `search`, `governorateId`, `page`, `limit` (max 100), `sortBy` (`id`, `arabicName`, `englishName`, `createdAt`), and `sortOrder` (`asc`, `desc`). `/mine` and `/review-queue` also accept `status`. Responses look like `{ "data": [...], "pagination": { "total", "page", "limit", "totalPages" } }`.
+
+Approving or rejecting a village that is no longer `PENDING` returns `409 ALREADY_REVIEWED`; the status check and the update are a single atomic query, so two admins cannot review the same submission twice.
+
+### Village fields
+
+`POST` requires `arabicName`, `englishName`, and `governorateId`; `PATCH` accepts any subset (at least one).
+
+| Field | Accepted value |
+| --- | --- |
+| `arabicName`, `englishName` | Non-empty strings |
+| `governorateId` | Positive integer referencing an existing governorate |
+| `nameOrigin`, `locationDescription`, `historicalOverview` | Text or `null` |
+| `latitude` / `longitude` | −90..90 / −180..180, or `null` |
+| `elevation` | Finite number or `null` |
+| `landArea` | Non-negative number or `null` |
+
+Unknown fields are rejected. Moderation fields (`status`, `submittedById`, reviewer data) cannot be set by clients and are hidden from public responses.
+
+### Errors
+
+All errors share one format:
+
+```json
+{ "error": { "code": "VALIDATION_ERROR", "message": "Invalid request body", "details": [] } }
+```
+
+| Status | Code(s) |
+| --- | --- |
+| `400` | `VALIDATION_ERROR`, `INVALID_JSON` |
+| `401` | `UNAUTHORIZED`: missing, invalid, or expired token |
+| `403` | `FORBIDDEN`: role not allowed |
+| `404` | `NOT_FOUND`, `ROUTE_NOT_FOUND` |
+| `409` | `ALREADY_REVIEWED`, `EMAIL_TAKEN`, `FOREIGN_KEY_CONFLICT` |
+| `413` | `PAYLOAD_TOO_LARGE` |
+| `500` | `INTERNAL_SERVER_ERROR` |
+
+## Tests
 
 ```sh
 npm test
 ```
 
-The automated tests use Node's built-in test runner and a mocked database to exercise village HTTP behavior, validation, and error handling. They do not require real database credentials or modify database records. Passing these tests does not prove that PostgreSQL is reachable; use the migration-status command above to check the configured database, and start the server to verify the application's connection.
+Tests use Node's built-in runner. They cover authentication on every protected route, role checks, validation, and the error format, and they need no database.
 
 ## Remaining course work
 
-User authentication, role-based authorization, and per-user audit recording remain unimplemented; the shared village-write token is temporary protection for mutation endpoints. Remaining work also includes village search and pagination, population and other resource APIs, external API integration, selected raw SQL use, Docker setup, API-Dog or equivalent API documentation, an ERD, architecture decisions, and measured load tests with a documented improvement.
-
-The [earlier schema review](docs/schema-review.md) records outstanding modeling questions and a previous database check. Its file paths and implementation notes describe an older project structure; this README describes the current module layout.
+Audit logging of changes, village search by alternative names, remaining resource APIs (landmarks, heritage, facilities, sources), external API integration, raw SQL use cases, Docker, API documentation, ERD, ADRs, and load tests.

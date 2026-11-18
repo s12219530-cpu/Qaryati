@@ -1,94 +1,51 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { authorize } from "../src/middleware/auth.js";
-// Helper function to test role permissions
-function checkAuthorization(role, allowedRoles) {
-  const req = {
-    user: {
-      id: 1,
-      role
-    }
-  };
 
-  let statusCode;
-  let responseBody;
-  let nextCalled = false;
+process.env.JWT_SECRET ||= "local-test-secret-that-is-long-enough-123";
 
-  const res = {
-    status(code) {
-      statusCode = code;
-      return this;
-    },
-    json(body) {
-      responseBody = body;
-      return this;
-    }
-  };
+const { authorize } = await import("../src/middleware/auth.js");
 
-  const next = () => {
-    nextCalled = true;
-  };
+/** Runs `authorize` for a user with `role` and returns what it passed to next(). */
+function runAuthorize(role, allowedRoles) {
+  let nextArgument = "not called";
 
-  authorize(...allowedRoles)(req, res, next);
+  authorize(...allowedRoles)({ user: { id: 1, role } }, {}, (error) => {
+    nextArgument = error;
+  });
 
-  return {
-    statusCode,
-    responseBody,
-    nextCalled
-  };
+  return nextArgument;
 }
 
-// POST - Create village
-test("VIEWER cannot create villages", () => {
-  const result = checkAuthorization("VIEWER", ["ADMIN", "EDITOR"]);
+const permissions = [
+  { action: "submit villages", allowed: ["ADMIN", "EDITOR", "VIEWER"] },
+  { action: "update villages", allowed: ["ADMIN", "EDITOR"] },
+  { action: "delete villages", allowed: ["ADMIN"] },
+  { action: "approve or reject villages", allowed: ["ADMIN"] },
+];
 
-  assert.equal(result.statusCode, 403);
-  assert.deepEqual(result.responseBody, {
-    success: false,
-    message: "Access denied"
-  });
-  assert.equal(result.nextCalled, false);
-});
+for (const { action, allowed } of permissions) {
+  for (const role of ["ADMIN", "EDITOR", "VIEWER"]) {
+    const isAllowed = allowed.includes(role);
 
-for (const role of ["ADMIN", "EDITOR"]) {
-  test(`${role} is authorized to create villages`, () => {
-    const result = checkAuthorization(role, ["ADMIN", "EDITOR"]);
+    test(`${role} ${isAllowed ? "can" : "cannot"} ${action}`, () => {
+      const result = runAuthorize(role, allowed);
 
-    assert.equal(result.nextCalled, true);
-    assert.equal(result.statusCode, undefined);
-  });
+      if (isAllowed) {
+        assert.equal(result, undefined);
+      } else {
+        assert.equal(result.status, 403);
+        assert.equal(result.code, "FORBIDDEN");
+      }
+    });
+  }
 }
 
-// PATCH - Update village
-test("VIEWER cannot update villages", () => {
-  const result = checkAuthorization("VIEWER", ["ADMIN", "EDITOR"]);
+test("a request without a user is forbidden", () => {
+  let nextArgument;
 
-  assert.equal(result.statusCode, 403);
-  assert.equal(result.nextCalled, false);
-});
-
-for (const role of ["ADMIN", "EDITOR"]) {
-  test(`${role} is authorized to update villages`, () => {
-    const result = checkAuthorization(role, ["ADMIN", "EDITOR"]);
-
-    assert.equal(result.nextCalled, true);
-    assert.equal(result.statusCode, undefined);
+  authorize("ADMIN")({}, {}, (error) => {
+    nextArgument = error;
   });
-}
 
-// DELETE - Delete village
-for (const role of ["VIEWER", "EDITOR"]) {
-  test(`${role} cannot delete villages`, () => {
-    const result = checkAuthorization(role, ["ADMIN"]);
-
-    assert.equal(result.statusCode, 403);
-    assert.equal(result.nextCalled, false);
-  });
-}
-
-test("ADMIN is authorized to delete villages", () => {
-  const result = checkAuthorization("ADMIN", ["ADMIN"]);
-
-  assert.equal(result.nextCalled, true);
-  assert.equal(result.statusCode, undefined);
+  assert.equal(nextArgument.status, 403);
 });
