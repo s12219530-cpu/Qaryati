@@ -1,86 +1,132 @@
 import * as villageRepository from "./village.repository.js";
+import { AppError } from "../../utils/AppError.js";
 
-const createError = (status, code, message) => {
-  const error = new Error(message);
-  error.status = status;
-  error.code = code;
-  return error;
-};
+const villageNotFound = () => AppError.notFound("Village not found");
 
-const handleWriteError = (error) => {
-  if (error.code === "P2025") {
-    throw createError(404, "NOT_FOUND", "Village not found");
-  }
+const mapWriteError = (error) => {
+  if (error.code === "P2025") return villageNotFound();
 
   if (error.code === "P2003") {
-    throw createError(
-      409,
+    return AppError.conflict(
       "FOREIGN_KEY_CONFLICT",
       "Related data changed or prevents this operation"
     );
   }
 
-  throw error;
+  return error;
 };
 
-const requireGovernorate = async (id) => {
-  const governorate = await villageRepository.findGovernorateById(id);
-
-  if (!governorate) {
-    throw createError(404, "NOT_FOUND", "Governorate not found");
+const withWriteErrors = async (operation) => {
+  try {
+    return await operation();
+  } catch (error) {
+    throw mapWriteError(error);
   }
 };
 
-const getAllVillages = async (query = {}) => {
-  return villageRepository.findAll(query);
+const requireGovernorate = async (governorateId) => {
+  if (!(await villageRepository.governorateExists(governorateId))) {
+    throw AppError.notFound("Governorate not found");
+  }
 };
 
-const getVillageById = async (id) => {
-  const village = await villageRepository.findById(id);
+const paginate = async (query, options) => {
+  const { villages, total } = await villageRepository.findPage(query, options);
 
-  if (!village) {
-    throw createError(404, "NOT_FOUND", "Village not found");
-  }
+  return {
+    villages,
+    pagination: {
+      total,
+      page: query.page,
+      limit: query.limit,
+      totalPages: Math.ceil(total / query.limit),
+    },
+  };
+};
+
+// ---------- Reads ----------
+
+const listApprovedVillages = (query) =>
+  paginate({ ...query, status: "APPROVED" }, { publicView: true });
+
+const listUserSubmissions = (userId, query) =>
+  paginate({ ...query, submittedById: userId });
+
+const listReviewQueue = (query) =>
+  paginate(query);
+
+const getApprovedVillage = async (id) => {
+  const village = await villageRepository.findApprovedById(id);
+
+  if (!village) throw villageNotFound();
 
   return village;
 };
 
-const createVillage = async (data) => {
+// ---------- Writes ----------
+
+const submitVillage = async (data, submitterId) => {
   await requireGovernorate(data.governorateId);
 
-  try {
-    return await villageRepository.create(data);
-  } catch (error) {
-    handleWriteError(error);
-  }
+  return withWriteErrors(() =>
+    villageRepository.create({
+      ...data,
+      status: "PENDING",
+      submittedById: submitterId,
+    })
+  );
 };
 
 const updateVillage = async (id, data) => {
-  await getVillageById(id);
+  if (!(await villageRepository.findById(id))) throw villageNotFound();
 
   if (data.governorateId !== undefined) {
     await requireGovernorate(data.governorateId);
   }
 
-  try {
-    return await villageRepository.update(id, data);
-  } catch (error) {
-    handleWriteError(error);
-  }
+  return withWriteErrors(() => villageRepository.update(id, data));
 };
 
-const deleteVillage = async (id) => {
-  try {
-    await villageRepository.remove(id);
-  } catch (error) {
-    handleWriteError(error);
-  }
+const deleteVillage = (id) =>
+  withWriteErrors(() => villageRepository.remove(id));
+
+// ---------- Moderation ----------
+
+const review = async (id, reviewData) => {
+  const village = await villageRepository.reviewPending(id, reviewData);
+
+  if (village) return village;
+
+  if (!(await villageRepository.findById(id))) throw villageNotFound();
+
+  throw AppError.conflict(
+    "ALREADY_REVIEWED",
+    "Only pending villages can be approved or rejected"
+  );
 };
+
+const approveVillage = (id, reviewerId) =>
+  review(id, {
+    status: "APPROVED",
+    reviewedById: reviewerId,
+    rejectionReason: null,
+  });
+
+const rejectVillage = (id, reviewerId, reason) =>
+  review(id, {
+    status: "REJECTED",
+    reviewedById: reviewerId,
+    rejectionReason: reason,
+  });
 
 export {
-  getAllVillages,
-  getVillageById,
-  createVillage,
+  listApprovedVillages,
+  listUserSubmissions,
+  listReviewQueue,
+  getApprovedVillage,
+  submitVillage,
   updateVillage,
   deleteVillage,
+  approveVillage,
+  rejectVillage,
 };

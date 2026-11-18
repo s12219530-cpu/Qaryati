@@ -1,7 +1,24 @@
 import { z } from "zod";
 
-const databaseId = z.number().int().positive().max(2147483647);
+const MAX_DATABASE_ID = 2147483647;
+const VILLAGE_STATUSES = ["PENDING", "APPROVED", "REJECTED"];
+
+const databaseId = z.number().int().positive().max(MAX_DATABASE_ID);
 const optionalText = z.string().trim().nullable().optional();
+
+const positiveIntegerString = (max) =>
+  z.string()
+    .regex(/^[1-9]\d*$/, "Must be a positive integer")
+    .transform(Number)
+    .pipe(z.number().int().positive().max(max));
+
+// ---------- Params ----------
+
+const villageIdParamsSchema = z.object({
+  id: positiveIntegerString(MAX_DATABASE_ID),
+});
+
+// ---------- Bodies ----------
 
 const createVillageSchema = z.object({
   arabicName: z.string().trim().min(1),
@@ -21,83 +38,35 @@ const updateVillageSchema = createVillageSchema.partial().refine(
   { message: "At least one field is required" },
 );
 
-const positiveQueryInteger = (max) =>
-  z.string()
-    .regex(/^[1-9]\d*$/, "Must be a positive integer")
-    .transform(Number)
-    .pipe(z.number().int().positive().max(max));
+const rejectVillageSchema = z.object({
+  reason: z.string().trim().min(1).max(1000),
+}).strict();
 
-const villageQuerySchema = z.object({
+// ---------- Queries ----------
+
+const villageListQuerySchema = z.object({
   search: z.string().trim().max(100).optional(),
-  governorateId: positiveQueryInteger(2147483647).optional(),
-  page: positiveQueryInteger(100000).default(1),
-  limit: positiveQueryInteger(100).default(10),
-  sortBy: z.enum([
-    "id",
-    "arabicName",
-    "englishName",
-    "createdAt",
-  ]).default("id"),
+  governorateId: positiveIntegerString(MAX_DATABASE_ID).optional(),
+  page: positiveIntegerString(100000).default(1),
+  limit: positiveIntegerString(100).default(10),
+  sortBy: z.enum(["id", "arabicName", "englishName", "createdAt"]).default("id"),
   sortOrder: z.enum(["asc", "desc"]).default("asc"),
 }).strict();
 
-const validateBody = (schema) => (req, res, next) => {
-  const result = schema.safeParse(req.body);
+const mySubmissionsQuerySchema = villageListQuerySchema.extend({
+  status: z.enum(VILLAGE_STATUSES).optional(),
+});
 
-  if (!result.success) {
-    return res.status(400).json({
-      error: {
-        code: "VALIDATION_ERROR",
-        message: "Invalid request data",
-        details: result.error.issues,
-      },
-    });
-  }
-
-  req.body = result.data;
-  next();
-};
-
-const validateId = (req, res, next) => {
-  const id = req.params.id;
-
-  if (
-    !/^[1-9]\d*$/.test(id) ||
-    !databaseId.safeParse(Number(id)).success
-  ) {
-    return res.status(400).json({
-      error: {
-        code: "VALIDATION_ERROR",
-        message: "Invalid village ID",
-      },
-    });
-  }
-
-  next();
-};
-
-const validateVillageQuery = (req, res, next) => {
-  const result = villageQuerySchema.safeParse(req.query);
-
-  if (!result.success) {
-    return res.status(400).json({
-      error: {
-        code: "VALIDATION_ERROR",
-        message: "Invalid village search parameters",
-        details: result.error.issues,
-      },
-    });
-  }
-
-  res.locals.villageQuery = result.data;
-  next();
-};
+const reviewQueueQuerySchema = villageListQuerySchema.extend({
+  status: z.enum(VILLAGE_STATUSES).default("PENDING"),
+});
 
 export {
+  villageIdParamsSchema,
   createVillageSchema,
   updateVillageSchema,
-  villageQuerySchema,
-  validateBody,
-  validateId,
-  validateVillageQuery,
+  rejectVillageSchema,
+  villageListQuerySchema,
+  mySubmissionsQuerySchema,
+  reviewQueueQuerySchema,
 };

@@ -1,76 +1,27 @@
+import { authenticateToken } from "../modules/auth/auth.service.js";
+import { AppError } from "../utils/AppError.js";
 
-import jwt from "jsonwebtoken";
-import { prisma } from "../config/db.js";
+const BEARER_PREFIX = "Bearer ";
 
-async function authenticate(req, res, next) {
-  try {
-    const authorization = req.headers.authorization;
+/** Requires a valid JWT and sets `req.user = { id, role }`. */
+const authenticate = async (req, res, next) => {
+  const header = req.headers.authorization;
 
-    if (!authorization?.startsWith("Bearer ")) {
-      return res.status(401).json({
-        success: false,
-        message: "Authentication required"
-      });
-    }
-
-    if (!process.env.JWT_SECRET) {
-      return res.status(500).json({
-        success: false,
-        message: "Authentication is unavailable"
-      });
-    }
-
-    const token = authorization.slice(7);
-
-    const decoded = jwt.verify(token, process.env.JWT_SECRET, {
-      algorithms: ["HS256"]
-    });
-
-    const user = await prisma.user.findUnique({
-      where: { id: decoded.userId }
-    });
-
-    if (!user?.isActive) {
-      return res.status(401).json({
-        success: false,
-        message: "Invalid user"
-      });
-    }
-
-    req.user = {
-      id: user.id,
-      role: user.role
-    };
-
-    next();
-  } catch (error) {
-    if (error instanceof jwt.JsonWebTokenError) {
-      return res.status(401).json({
-        success: false,
-        message: "Invalid or expired token"
-      });
-    }
-
-    console.error("Authentication middleware error:", error);
-
-    return res.status(500).json({
-      success: false,
-      message: "Authentication failed"
-    });
+  if (!header?.startsWith(BEARER_PREFIX)) {
+    return next(AppError.unauthorized());
   }
-}
 
-function authorize(...allowedRoles) {
-  return (req, res, next) => {
-    if (!allowedRoles.includes(req.user?.role)) {
-      return res.status(403).json({
-        success: false,
-        message: "Access denied"
-      });
-    }
+  req.user = await authenticateToken(header.slice(BEARER_PREFIX.length));
+  next();
+};
 
-    next();
-  };
-}
+/** Must run after `authenticate`. */
+const authorize = (...allowedRoles) => (req, res, next) => {
+  if (!allowedRoles.includes(req.user?.role)) {
+    return next(AppError.forbidden());
+  }
+
+  next();
+};
 
 export { authenticate, authorize };

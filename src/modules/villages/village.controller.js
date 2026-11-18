@@ -1,49 +1,52 @@
 import * as villageService from "./village.service.js";
 
-const getVillages = async (req, res) => {
-  const result = await villageService.getAllVillages(
-    res.locals.villageQuery
+// Express 5 forwards rejected promises to the global error handler,
+// so controllers only translate between HTTP and the service layer.
+
+const sendPage = (res, { villages, pagination }) =>
+  res.status(200).json({ data: villages, pagination });
+
+const listVillages = async (req, res) =>
+  sendPage(res, await villageService.listApprovedVillages(req.validated.query));
+
+const listMySubmissions = async (req, res) =>
+  sendPage(
+    res,
+    await villageService.listUserSubmissions(req.user.id, req.validated.query)
   );
 
-  return res.status(200).json({
-    data: result.villages,
-    pagination: {
-      total: result.total,
-      page: result.page,
-      limit: result.limit,
-      totalPages: result.totalPages,
-    },
-  });
-};
+const listReviewQueue = async (req, res) =>
+  sendPage(res, await villageService.listReviewQueue(req.validated.query));
 
-const getVillageById = async (req, res) => {
-  const village = await villageService.getVillageById(
-    Number(req.params.id)
-  );
+const getVillage = async (req, res) => {
+  const village = await villageService.getApprovedVillage(req.validated.params.id);
 
   return res.status(200).json({ data: village });
 };
 
-const createVillage = async (req, res) => {
-  const village = await villageService.createVillage(req.body);
+const submitVillage = async (req, res) => {
+  const village = await villageService.submitVillage(
+    req.validated.body,
+    req.user.id
+  );
 
-  return res
-    .location(`/v1/villages/${village.id}`)
-    .status(201)
-    .json({ data: village });
+  return res.status(201).json({
+    message: "Village submitted and awaiting admin approval",
+    data: village,
+  });
 };
 
 const updateVillage = async (req, res) => {
   const village = await villageService.updateVillage(
-    Number(req.params.id),
-    req.body
+    req.validated.params.id,
+    req.validated.body
   );
 
   return res.status(200).json({ data: village });
 };
 
 const deleteVillage = async (req, res) => {
-  const id = Number(req.params.id);
+  const { id } = req.validated.params;
 
   await villageService.deleteVillage(id);
 
@@ -53,10 +56,36 @@ const deleteVillage = async (req, res) => {
   });
 };
 
+const approveVillage = async (req, res) => {
+  const village = await villageService.approveVillage(
+    req.validated.params.id,
+    req.user.id
+  );
+
+  return res
+    .location(`/api/v1/villages/${village.id}`)
+    .status(200)
+    .json({ message: "Village approved", data: village });
+};
+
+const rejectVillage = async (req, res) => {
+  const village = await villageService.rejectVillage(
+    req.validated.params.id,
+    req.user.id,
+    req.validated.body.reason
+  );
+
+  return res.status(200).json({ message: "Village rejected", data: village });
+};
+
 export {
-  getVillages,
-  getVillageById,
-  createVillage,
+  listVillages,
+  listMySubmissions,
+  listReviewQueue,
+  getVillage,
+  submitVillage,
   updateVillage,
   deleteVillage,
+  approveVillage,
+  rejectVillage,
 };

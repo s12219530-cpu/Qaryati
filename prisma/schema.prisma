@@ -15,8 +15,7 @@ model Governorate {
   arabicName  String   @unique
   englishName String   @unique
 
-  villages        Village[]
-  villageRequests VillageRequest[]
+  villages    Village[]
 
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
@@ -41,6 +40,16 @@ model Village {
   governorateId        Int
   governorate          Governorate @relation(fields: [governorateId], references: [id])
 
+  // Moderation: any authenticated user submits, an ADMIN approves or rejects.
+  // Only APPROVED villages are publicly visible.
+  status               VillageStatus @default(PENDING)
+  submittedById        Int?
+  submittedBy          User?         @relation("SubmittedVillages", fields: [submittedById], references: [id], onDelete: SetNull)
+  reviewedById         Int?
+  reviewedBy           User?         @relation("ReviewedVillages", fields: [reviewedById], references: [id], onDelete: SetNull)
+  reviewedAt           DateTime?
+  rejectionReason      String?
+
   alternativeNames     AlternativeVillageName[]
   populationRecords    PopulationRecord[]
   historicalEvents     HistoricalEvent[]
@@ -56,6 +65,14 @@ model Village {
   @@index([governorateId])
   @@index([arabicName])
   @@index([englishName])
+  @@index([status])
+  @@index([submittedById])
+}
+
+enum VillageStatus {
+  PENDING
+  APPROVED
+  REJECTED
 }
 
 // ======================================================
@@ -261,8 +278,8 @@ model User {
 
   auditLogs    AuditLog[]
 
-  submittedVillageRequests VillageRequest[] @relation("SubmittedVillageRequests")
-  reviewedVillageRequests  VillageRequest[] @relation("ReviewedVillageRequests")
+  submittedVillages Village[] @relation("SubmittedVillages")
+  reviewedVillages  Village[] @relation("ReviewedVillages")
 
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
@@ -292,47 +309,4 @@ model AuditLog {
 
   @@index([userId])
   @@index([entityType, entityId])
-}
-
-// ======================================================
-// VILLAGE APPROVAL REQUESTS
-// ======================================================
-
-enum VillageRequestStatus {
-  PENDING
-  APPROVED
-  REJECTED
-}
-
-model VillageRequest {
-  id                  Int                  @id @default(autoincrement())
-  arabicName          String
-  englishName         String
-  nameOrigin          String?
-  locationDescription String?
-  latitude            Decimal?
-  longitude           Decimal?
-  elevation           Float?
-  landArea            Float?
-  historicalOverview  String?
-
-  governorateId       Int
-  governorate         Governorate          @relation(fields: [governorateId], references: [id])
-
-  submittedById       Int
-  submittedBy         User                  @relation("SubmittedVillageRequests", fields: [submittedById], references: [id])
-
-  status              VillageRequestStatus @default(PENDING)
-
-  reviewedById        Int?
-  reviewedBy          User?                 @relation("ReviewedVillageRequests", fields: [reviewedById], references: [id])
-
-  reviewedAt          DateTime?
-  rejectionReason     String?
-
-  createdAt           DateTime             @default(now())
-  updatedAt           DateTime             @updatedAt
-
-  @@index([status])
-  @@index([submittedById])
 }

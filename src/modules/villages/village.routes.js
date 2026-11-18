@@ -1,53 +1,95 @@
-import express from "express";
+import { Router } from "express";
 import * as villageController from "./village.controller.js";
+import { authenticate, authorize } from "../../middleware/auth.js";
+import { validate } from "../../middleware/validate.js";
 import {
-  requireVillageWriteAccess,
-  requireVillageDeleteAccess,
-} from "./village.auth.js";
-import {
+  villageIdParamsSchema,
   createVillageSchema,
   updateVillageSchema,
-  validateBody,
-  validateId,
-  validateVillageQuery,
+  rejectVillageSchema,
+  villageListQuerySchema,
+  mySubmissionsQuerySchema,
+  reviewQueueQuerySchema,
 } from "./village.validation.js";
 
-const Village_router = express.Router();
+const router = Router();
 
-// Public routes
-Village_router.get(
+const validateId = validate(villageIdParamsSchema, "params");
+
+// ---------- Public: approved villages only ----------
+
+router.get(
   "/",
-  validateVillageQuery,
-  villageController.getVillages
+  validate(villageListQuerySchema, "query"),
+  villageController.listVillages
 );
 
-Village_router.get(
+// ---------- Any authenticated user ----------
+
+router.get(
+  "/mine",
+  authenticate,
+  validate(mySubmissionsQuerySchema, "query"),
+  villageController.listMySubmissions
+);
+
+router.post(
+  "/",
+  authenticate,
+  validate(createVillageSchema),
+  villageController.submitVillage
+);
+
+// ---------- ADMIN: moderation ----------
+
+router.get(
+  "/review-queue",
+  authenticate,
+  authorize("ADMIN"),
+  validate(reviewQueueQuerySchema, "query"),
+  villageController.listReviewQueue
+);
+
+router.patch(
+  "/:id/approve",
+  authenticate,
+  authorize("ADMIN"),
+  validateId,
+  villageController.approveVillage
+);
+
+router.patch(
+  "/:id/reject",
+  authenticate,
+  authorize("ADMIN"),
+  validateId,
+  validate(rejectVillageSchema),
+  villageController.rejectVillage
+);
+
+// ---------- Single village ----------
+
+router.get(
   "/:id",
   validateId,
-  villageController.getVillageById
+  villageController.getVillage
 );
 
-// Protected routes
-Village_router.post(
-  "/",
-  ...requireVillageWriteAccess,
-  validateBody(createVillageSchema),
-  villageController.createVillage
-);
-
-Village_router.patch(
+router.patch(
   "/:id",
-  ...requireVillageWriteAccess,
+  authenticate,
+  authorize("ADMIN", "EDITOR"),
   validateId,
-  validateBody(updateVillageSchema),
+  validate(updateVillageSchema),
   villageController.updateVillage
 );
 
-Village_router.delete(
+router.delete(
   "/:id",
-  ...requireVillageDeleteAccess,
+  authenticate,
+  authorize("ADMIN"),
   validateId,
   villageController.deleteVillage
 );
 
-export { Village_router };
+export default router;
