@@ -228,3 +228,84 @@ Tests use Node's built-in runner. They cover authentication on every protected r
 ## Remaining course work
 
 Village search by alternative names, remaining resource APIs (alternative names, historical events, landmarks, heritage, facilities, governorates), external API integration, raw SQL use cases, Docker, API documentation, ERD, ADRs, and load tests.
+
+## External API Integration — Geocoding
+
+Qaryati integrates with OpenStreetMap Nominatim to search for Palestinian locations and retrieve geographical coordinates.
+
+### Endpoint
+
+**GET** `/api/v1/geocoding/search`
+
+Example:
+
+`GET /api/v1/geocoding/search?q=Beita`
+
+### Query Parameters
+
+| Parameter | Type | Required | Description |
+| --- | --- | --- | --- |
+| q | string | Yes | Location name, 2–100 characters |
+
+### Example Response
+
+```json
+{
+  "data": {
+    "query": "Beita",
+    "results": [
+      {
+        "osmId": 332792443,
+        "name": "بيتا, منطقة ب, الضفة الغربية, Palestinian Territories",
+        "latitude": 32.142272,
+        "longitude": 35.2856583,
+        "type": "town"
+      }
+    ],
+    "provider": "OpenStreetMap Nominatim",
+    "attribution": "© OpenStreetMap contributors",
+    "cached": false
+  }
+}
+```
+
+### Reliability and Performance
+
+- Input validation using Zod.
+- Five-second timeout for external requests.
+- One retry for transient provider failures.
+- In-memory caching for 24 hours.
+- Maximum of 200 cached queries per server instance.
+- Request scheduling with a minimum 1.1-second interval between external requests per server instance.
+- Maximum of 10 pending external requests per server instance.
+- Structured error responses for provider failures, timeouts, rate limits, and invalid responses.
+- Duplicate concurrent queries share the same in-flight request.
+
+The integration uses the Nominatim public API with results restricted to the Palestinian Territories.
+
+### Configuration
+
+Set the following variable in the local `.env` file:
+
+```dotenv
+NOMINATIM_USER_AGENT="Qaryati/1.0 (contact: YOUR_TEAM_EMAIL)"
+```
+
+Replace `YOUR_TEAM_EMAIL` with the team's actual contact address.
+
+The Nominatim public API requires an identifying User-Agent, appropriate attribution, caching, and compliance with its usage policy. This endpoint is not intended for autocomplete or load testing against the public provider.
+
+The rate limiter and cache are in-memory and operate per application instance. A distributed deployment would need shared coordination.
+
+### Testing
+
+The integration includes automated tests covering:
+
+- Successful coordinate retrieval and caching.
+- Provider rate limiting (HTTP 429).
+- Timeout and retry handling.
+- Invalid provider responses.
+
+The complete application test suite passed: **44 tests, 0 failures**.
+
+The Express endpoint was also tested successfully using a real Nominatim request for Beita.
