@@ -1,0 +1,34 @@
+
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: qaryati_dev
+      POSTGRES_PASSWORD: ${QARYATI_DB_PASSWORD:?Set QARYATI_DB_PASSWORD}
+      POSTGRES_DB: qaryati_dev
+    ports:
+      - "127.0.0.1:55432:5432"
+    volumes:
+      - qaryati_pg_local:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U qaryati_dev -d qaryati_dev"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  backend:
+    build: .
+    ports:
+      - "127.0.0.1:${QARYATI_PORT:-3001}:3000"
+    environment:
+      DATABASE_URL: "postgresql://qaryati_dev:${QARYATI_DB_PASSWORD:?Set QARYATI_DB_PASSWORD}@db:5432/qaryati_dev?schema=public"
+      JWT_SECRET: "${JWT_SECRET:?Set JWT_SECRET}"
+      JWT_EXPIRES_IN: "${JWT_EXPIRES_IN:-1h}"
+      NODE_ENV: production
+      PORT: 3000
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  qaryati_pg_local:
