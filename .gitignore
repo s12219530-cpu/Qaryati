@@ -21,3 +21,4 @@ skills-lock.json
 
 # Logs
 *.log
+compose.local.yaml

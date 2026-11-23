@@ -1,8 +1,9 @@
+
 # Qaryati
 
 Qaryati is an API backend for organizing structured information about Palestinian villages. It is an Advanced Software Engineering course project for Fall 2026, built with Node.js, Express 5, PostgreSQL, Prisma 7, and Zod.
 
-The village module supports listing, retrieving, creating, updating, and deleting villages. The database also models population history, alternative names, landmarks, heritage, agriculture, economic activities, facilities, sources, users, and audit logs. Those additional models do not yet have implemented APIs; the population module contains placeholders.
+The village module supports listing, retrieving, creating, updating, and deleting villages. The database also models population history, alternative names, landmarks, heritage, agriculture, economic activities, facilities, sources, users, and audit logs. REST APIs are implemented for authentication, village moderation, sources, audit logs, population records, agricultural products, and economic activities. Other modeled resources (such as alternative names, landmarks, heritage, and facilities) still need API coverage.
 
 ## Project structure
 
@@ -93,6 +94,80 @@ Use Node.js 22.12 or later in the 22.x release line, or Node.js 24 or later, npm
    ```
 
    The default address is `http://localhost:3000`; `PORT` overrides the port. Use `npm start` to run without automatic restarts.
+
+## Docker setup (backend + PostgreSQL)
+
+Docker Compose starts the Express backend and a **local, isolated PostgreSQL database** together. The backend is exposed on `http://localhost:3001` by default; port `3000` remains available for other local applications. PostgreSQL is published only on `127.0.0.1:55432` for optional local tools. Docker Compose stores the data in a named volume so regular restarts do not erase records.
+
+### Requirements and private configuration
+
+1. Install and start Docker Desktop (or Docker Engine with Docker Compose).
+2. In the repository root, create a private `.env` file if needed. Set the following values (use your **own**, private credentials, not the examples literally):
+
+   ```dotenv
+   QARYATI_DB_PASSWORD=replace_with_a_local_db_password
+   JWT_SECRET=replace_with_a_random_secret_of_at_least_32_characters
+   JWT_EXPIRES_IN=1h
+   # Optional: host port used for the API; default is 3001
+   QARYATI_PORT=3001
+   ```
+
+   Generate a suitable JWT secret with:
+
+   ```sh
+   node -e "console.log(require('node:crypto').randomBytes(48).toString('hex'))"
+   ```
+
+   **Never commit `.env` or real credentials.** `.env` is ignored by Git and excluded from the Docker build context. Use a URL-safe database password (or percent-encode special URL characters), because it is included in a PostgreSQL connection URL. Use a new password for a fresh local database. Changing `QARYATI_DB_PASSWORD` later does **not** change the password of an already-initialized PostgreSQL volume.
+
+   You may also have `DATABASE_URL` in `.env` for non-Docker development. **The Docker backend uses the local PostgreSQL service (`db:5432`) via its Compose-provided `DATABASE_URL`, not that external URL.** Do not run Prisma migration commands from the host against an unverified database URL.
+
+### Start the services
+
+From the project root:
+
+```sh
+docker compose up -d --build
+docker compose ps
+```
+
+Both `db` and `backend` should be running; the database health check should show `healthy`.
+
+### First-time database initialization
+
+For a **new, empty local Docker database**, apply the checked-in Prisma migrations before using database-dependent routes:
+
+```sh
+docker compose exec backend npx prisma migrate deploy --config prisma7.config.ts
+```
+
+The Docker image generates Prisma Client during build. You do not need to re-run `prisma generate` for ordinary startup. The migration command above executes **inside the backend container**, against the local database configured by Compose. Do **not** use `prisma migrate reset` or `docker compose down -v` on data you want to keep.
+
+The project does not currently include an automated seed script. A governorate must be inserted before creating a village that references it.
+
+### Verify the API
+
+PowerShell:
+
+```powershell
+Invoke-RestMethod "http://localhost:3001/api/v1/villages" | ConvertTo-Json -Depth 5
+```
+
+Or use the endpoint in an API client: `GET http://localhost:3001/api/v1/villages`.
+
+An empty `data` array is expected on a new database until villages are submitted and approved. The public list shows only approved villages.
+
+### Stop, restart, and inspect logs
+
+```sh
+docker compose logs --tail=100 backend
+docker compose stop
+docker compose up -d
+```
+
+`docker compose down` removes the containers and network but **keeps the named database volume**; avoid adding `-v` unless you deliberately want to delete the local database data.
+
+The file `compose.local.yaml`, if present on a developer's computer, is for local experimentation and is ignored by Git. The shareable configuration is `compose.yaml`.
 
 ## Authentication
 
@@ -227,7 +302,7 @@ Tests use Node's built-in runner. They cover authentication on every protected r
 
 ## Remaining course work
 
-Village search by alternative names, remaining resource APIs (alternative names, historical events, landmarks, heritage, facilities, governorates), external API integration, raw SQL use cases, Docker, API documentation, ERD, ADRs, and load tests.
+Village search by alternative names, remaining resource APIs (alternative names, historical events, landmarks, heritage, facilities, governorates), raw SQL use cases, API documentation, ERD, ADRs, and load tests.
 
 ## External API Integration — Geocoding
 
