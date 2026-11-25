@@ -13,6 +13,7 @@ import historicalEventRoutes from "./modules/historicalEvents/historicalEvent.ro
 import heritageRoutes from "./modules/heritage/heritage.routes.js";
 import landmarkRoutes from "./modules/landmarks/landmark.routes.js";
 import facilityRoutes from "./modules/facilities/facility.routes.js";
+import governorateRoutes from "./modules/governorates/governorate.routes.js";
 
 const API_PREFIX = "/api/v1";
 
@@ -40,6 +41,7 @@ app.use(
 app.use(`${API_PREFIX}/villages/:villageId/heritage`, heritageRoutes);
 app.use(`${API_PREFIX}/villages/:villageId/landmarks`, landmarkRoutes);
 app.use(`${API_PREFIX}/villages/:villageId/facilities`, facilityRoutes);
+app.use(`${API_PREFIX}/governorates`, governorateRoutes);
 
 app.use(notFoundHandler);
 app.use(errorHandler);
