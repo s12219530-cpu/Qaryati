@@ -9,6 +9,7 @@ import sourceRoutes from "./modules/sources/source.routes.js";
 import auditRoutes from "./modules/audit/audit.routes.js";
 import geocodingRoutes from "./modules/geocoding/geocoding.routes.js";
 import { notFoundHandler, errorHandler } from "./middleware/errorHandler.js";
+import alternativeNameRoutes from "./modules/alternativeNames/alternativeName.routes.js";
 
 const API_PREFIX = "/api/v1";
 
@@ -28,6 +29,7 @@ app.use(`${API_PREFIX}/villages/:villageId/economy`, economyRoutes);
 app.use(`${API_PREFIX}/sources`, sourceRoutes);
 app.use(`${API_PREFIX}/audit-logs`, auditRoutes);
 app.use(`${API_PREFIX}/geocoding`, geocodingRoutes);
+app.use(`${API_PREFIX}/villages/:villageId/alternative-names`, alternativeNameRoutes);
 
 app.use(notFoundHandler);
 app.use(errorHandler);
