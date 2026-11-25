@@ -18,6 +18,13 @@ const buildWhere = ({ search, governorateId, status, submittedById }) => ({
     OR: [
       { arabicName: { contains: search, mode: "insensitive" } },
       { englishName: { contains: search, mode: "insensitive" } },
+      {
+       alternativeNames: {
+    some: {
+      name: { contains: search, mode: "insensitive" },
+    },
+  },
+},
     ],
   }),
 });

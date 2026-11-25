@@ -12,6 +12,7 @@ const AUDITED_ENTITIES = [
   "PopulationRecord",
   "AgriculturalProduct",
   "EconomicActivity",
+  "AlternativeVillageName",
 ];
 
 const auditLogQuerySchema = z.object({
