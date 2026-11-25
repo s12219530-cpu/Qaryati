@@ -11,6 +11,7 @@ import { notFoundHandler, errorHandler } from "./middleware/errorHandler.js";
 import alternativeNameRoutes from "./modules/alternativeNames/alternativeName.routes.js";
 import historicalEventRoutes from "./modules/historicalEvents/historicalEvent.routes.js";
 import heritageRoutes from "./modules/heritage/heritage.routes.js";
+import landmarkRoutes from "./modules/landmarks/landmark.routes.js";
 
 const API_PREFIX = "/api/v1";
 
@@ -36,6 +37,7 @@ app.use(
   historicalEventRoutes,
 );
 app.use(`${API_PREFIX}/villages/:villageId/heritage`, heritageRoutes);
+app.use(`${API_PREFIX}/villages/:villageId/landmarks`, landmarkRoutes);
 
 app.use(notFoundHandler);
 app.use(errorHandler);

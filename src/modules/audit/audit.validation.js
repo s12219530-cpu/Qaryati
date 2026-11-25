@@ -15,6 +15,7 @@ const AUDITED_ENTITIES = [
   "AlternativeVillageName",
   "HistoricalEvent",
   "HeritageItem",
+  "Landmark",
 ];
 
 const auditLogQuerySchema = z.object({
