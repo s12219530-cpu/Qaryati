@@ -13,6 +13,7 @@ const AUDITED_ENTITIES = [
   "AgriculturalProduct",
   "EconomicActivity",
   "AlternativeVillageName",
+  "HistoricalEvent",
   "HeritageItem",
 ];
 
