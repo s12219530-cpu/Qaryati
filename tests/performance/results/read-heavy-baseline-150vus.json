@@ -1,0 +1,40 @@
+{
+  "scenario": "read-heavy",
+  "label": "baseline-150vus",
+  "finishedAt": "2026-11-26T08:50:19.822Z",
+  "maxVus": 150,
+  "totalRequests": 15333,
+  "throughputRps": 169.52,
+  "overall": {
+    "avgMs": 384.76,
+    "p95Ms": 739.57,
+    "maxMs": 1098.16,
+    "errorRate": 0
+  },
+  "endpoints": {
+    "search": {
+      "avgMs": 410.26,
+      "p95Ms": 601.32,
+      "maxMs": 723.2,
+      "errorRate": 0
+    },
+    "browse": {
+      "avgMs": 295.15,
+      "p95Ms": 472.91,
+      "maxMs": 569.67,
+      "errorRate": 0
+    },
+    "details": {
+      "avgMs": 292.77,
+      "p95Ms": 464.29,
+      "maxMs": 580.9,
+      "errorRate": 0
+    },
+    "nearby": {
+      "avgMs": 592.41,
+      "p95Ms": 905.98,
+      "maxMs": 1098.16,
+      "errorRate": 0
+    }
+  }
+}

@@ -331,6 +331,18 @@ npm test
 
 Tests use Node's built-in runner. They cover authentication on every protected route, role checks, validation, the error format, and how audit entries describe changes. They need no database.
 
+## Performance
+
+Load tests use k6 against a local database filled by the seed script (`npm run db:seed`, local databases only). The full analysis, with method, bottleneck evidence, the optimization and before/after numbers, is in [docs/performance-report.md](docs/performance-report.md). To reproduce the runs, see [tests/performance/README.md](tests/performance/README.md).
+
+| Read-heavy, 150 virtual users | Before | After |
+| --- | --- | --- |
+| Throughput | 169.5 req/s | 342.3 req/s |
+| p95 latency | 739.6 ms | 40.8 ms |
+| Error rate | 0% | 0% |
+
+The bottleneck was village name search (`ILIKE '%term%'` can't use B-tree indexes). It was fixed with `pg_trgm` trigram GIN indexes plus a two-step query that lets PostgreSQL combine them.
+
 ## Remaining course work
 
 Village search by alternative names, remaining resource APIs (alternative names, historical events, landmarks, heritage, facilities, governorates), raw SQL use cases, API documentation, ERD, ADRs, and load tests.

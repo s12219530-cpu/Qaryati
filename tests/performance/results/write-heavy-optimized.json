@@ -1,0 +1,34 @@
+{
+  "scenario": "write-heavy",
+  "label": "optimized",
+  "finishedAt": "2026-11-26T08:59:30.924Z",
+  "maxVus": 20,
+  "totalRequests": 2867,
+  "throughputRps": 33.49,
+  "overall": {
+    "avgMs": 6.19,
+    "p95Ms": 11.21,
+    "maxMs": 104.32,
+    "errorRate": 0
+  },
+  "endpoints": {
+    "update-village": {
+      "avgMs": 6.06,
+      "p95Ms": 11.16,
+      "maxMs": 65.23,
+      "errorRate": 0
+    },
+    "add-product": {
+      "avgMs": 5.77,
+      "p95Ms": 10.37,
+      "maxMs": 78.33,
+      "errorRate": 0
+    },
+    "submit-village": {
+      "avgMs": 6.68,
+      "p95Ms": 11.86,
+      "maxMs": 60.52,
+      "errorRate": 0
+    }
+  }
+}
