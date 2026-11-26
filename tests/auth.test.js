@@ -116,6 +116,15 @@ test("GET /api/v1/sources rejects unknown query parameters", async () => {
   assert.equal(body.error.code, "VALIDATION_ERROR");
 });
 
+for (const query of ["radiusKm=0", "radiusKm=500", "radiusKm=abc", "limit=0", "limit=51", "foo=1"]) {
+  test(`GET /api/v1/villages/1/nearby rejects ${query}`, async () => {
+    const { status, body } = await request(`/api/v1/villages/1/nearby?${query}`);
+
+    assert.equal(status, 400);
+    assert.equal(body.error.code, "VALIDATION_ERROR");
+  });
+}
+
 test("unknown routes return a structured 404", async () => {
   const { status, body } = await request("/api/v1/does-not-exist");
 

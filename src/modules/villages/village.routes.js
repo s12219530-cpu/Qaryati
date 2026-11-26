@@ -10,6 +10,7 @@ import {
   villageListQuerySchema,
   mySubmissionsQuerySchema,
   reviewQueueQuerySchema,
+  nearbyQuerySchema,
 } from "./village.validation.js";
 
 const router = Router();
@@ -73,6 +74,13 @@ router.get(
   "/:id",
   validateId,
   villageController.getVillage
+);
+
+router.get(
+  "/:id/nearby",
+  validateId,
+  validate(nearbyQuerySchema, "query"),
+  villageController.getNearbyVillages
 );
 
 router.patch(

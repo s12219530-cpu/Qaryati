@@ -213,6 +213,7 @@ POST /villages ──► PENDING ──approve──► APPROVED (public)
 | --- | --- | --- | --- |
 | `GET` | `/api/v1/villages` | Public | Approved villages, paginated |
 | `GET` | `/api/v1/villages/:id` | Public | One approved village |
+| `GET` | `/api/v1/villages/:id/nearby` | Public | Approved villages within a radius, nearest first (see below) |
 | `POST` | `/api/v1/villages` | Authenticated | `201`, village created as `PENDING` |
 | `GET` | `/api/v1/villages/mine` | Authenticated | Your own submissions (any status) |
 | `GET` | `/api/v1/villages/review-queue` | `ADMIN` | Submissions by status (default `PENDING`) |
@@ -224,6 +225,35 @@ POST /villages ──► PENDING ──approve──► APPROVED (public)
 List endpoints accept `search`, `governorateId`, `page`, `limit` (max 100), `sortBy` (`id`, `arabicName`, `englishName`, `createdAt`), and `sortOrder` (`asc`, `desc`). `/mine` and `/review-queue` also accept `status`. Responses look like `{ "data": [...], "pagination": { "total", "page", "limit", "totalPages" } }`.
 
 Approving or rejecting a village that is no longer `PENDING` returns `409 ALREADY_REVIEWED`; the status check and the update are a single atomic query, so two admins cannot review the same submission twice.
+
+### Nearby villages (raw SQL)
+
+`GET /api/v1/villages/:id/nearby?radiusKm=10&limit=10`
+
+| Query | Default | Allowed |
+| --- | --- | --- |
+| `radiusKm` | `10` | 0.1 to 100 |
+| `limit` | `10` | 1 to 50 |
+
+```json
+{
+  "data": [
+    { "id": 3, "arabicName": "عورتا", "englishName": "Awarta", "governorateId": 1,
+      "latitude": 32.16, "longitude": 35.285, "distanceKm": 1.9 }
+  ],
+  "meta": {
+    "origin": { "id": 1, "englishName": "Beita", "latitude": 32.143, "longitude": 35.287 },
+    "radiusKm": 10,
+    "count": 1
+  }
+}
+```
+
+Only approved villages are considered, and the origin is excluded. A village without coordinates returns `422 COORDINATES_MISSING`.
+
+**Why raw SQL here.** Results are ordered by great-circle (haversine) distance, a computed trigonometric expression that Prisma's query builder can't express. The query lives in `village.repository.js` (`findNearby`) and uses Prisma's `$queryRaw` tagged template, so every value is a bound parameter and never concatenated into the SQL.
+
+**How it stays fast.** A latitude/longitude bounding box (`src/utils/geo.js`) filters on plain column ranges first, so the distance formula only runs for nearby candidates. An outer `WHERE` then trims the box's corners down to the true circle. The box is computed to fully contain the circle, so no village inside the radius is dropped; `tests/geo.test.js` checks this. Distances use a spherical Earth (radius 6371.0088 km), which is accurate to well under 0.5% at village scale.
 
 ### Village fields
 
@@ -290,6 +320,7 @@ All errors share one format:
 | `404` | `NOT_FOUND`, `ROUTE_NOT_FOUND` |
 | `409` | `ALREADY_REVIEWED`, `EMAIL_TAKEN`, `SOURCE_IN_USE`, `DUPLICATE_RECORD`, `FOREIGN_KEY_CONFLICT` |
 | `413` | `PAYLOAD_TOO_LARGE` |
+| `422` | `COORDINATES_MISSING`: the village has no coordinates for a distance search |
 | `500` | `INTERNAL_SERVER_ERROR` |
 
 ## Tests

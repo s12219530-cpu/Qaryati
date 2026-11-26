@@ -1,5 +1,6 @@
 import { prisma } from "../../config/db.js";
 import { toPrismaPage } from "../../utils/pagination.js";
+import { EARTH_RADIUS_KM, boundingBox } from "../../utils/geo.js";
 
 // Moderation details are internal; public endpoints never expose them.
 const PUBLIC_OMIT = {
@@ -78,6 +79,46 @@ const remove = (id, db = prisma) =>
   db.village.delete({ where: { id } });
 
 /**
+ * Approved villages within `radiusKm` of a point, nearest first.
+ *
+ * Raw SQL because the ordering key is a computed great-circle (haversine)
+ * distance, which Prisma's query builder cannot express. All values are
+ * passed as bound parameters by the tagged template, never concatenated.
+ *
+ * The BETWEEN bounding box is a cheap pre-filter on plain column ranges, so
+ * the trigonometry only runs for nearby candidates; the outer WHERE then
+ * trims the box's corners down to the true circle.
+ */
+const findNearby = ({ originId, latitude, longitude, radiusKm, limit }) => {
+  const box = boundingBox(latitude, longitude, radiusKm);
+
+  return prisma.$queryRaw`
+    SELECT id, "arabicName", "englishName", "governorateId",
+           latitude, longitude, "distanceKm"
+    FROM (
+      SELECT id, "arabicName", "englishName", "governorateId",
+             latitude::float8  AS latitude,
+             longitude::float8 AS longitude,
+             -- least(1, …) guards asin against float rounding just above 1
+             2 * ${EARTH_RADIUS_KM}::float8 * asin(least(1, sqrt(
+               power(sin(radians(latitude::float8 - ${latitude}::float8) / 2), 2)
+               + cos(radians(${latitude}::float8))
+               * cos(radians(latitude::float8))
+               * power(sin(radians(longitude::float8 - ${longitude}::float8) / 2), 2)
+             ))) AS "distanceKm"
+      FROM "Village"
+      WHERE status = 'APPROVED'
+        AND id <> ${originId}
+        AND latitude  BETWEEN ${box.minLatitude}  AND ${box.maxLatitude}
+        AND longitude BETWEEN ${box.minLongitude} AND ${box.maxLongitude}
+    ) AS candidates
+    WHERE "distanceKm" <= ${radiusKm}::float8
+    ORDER BY "distanceKm", id
+    LIMIT ${limit}
+  `;
+};
+
+/**
  * Atomically moves a PENDING village to a reviewed state. The status
  * condition in the WHERE clause prevents two admins reviewing it twice.
  * Returns the updated village, or null when nothing was PENDING.
@@ -95,6 +136,7 @@ export {
   findPage,
   findById,
   findApprovedById,
+  findNearby,
   governorateExists,
   create,
   update,

@@ -62,6 +62,48 @@ const getApprovedVillage = async (id) => {
   return village;
 };
 
+/**
+ * Approved villages within `radiusKm` of an approved village, nearest first.
+ * Distances are rounded to 10 m; the origin itself is excluded.
+ */
+const getNearbyVillages = async (id, { radiusKm, limit }) => {
+  const origin = await getApprovedVillage(id);
+
+  if (origin.latitude === null || origin.longitude === null) {
+    throw new AppError(
+      422,
+      "COORDINATES_MISSING",
+      "This village has no coordinates, so nearby villages cannot be calculated"
+    );
+  }
+
+  const latitude = Number(origin.latitude);
+  const longitude = Number(origin.longitude);
+
+  const villages = await villageRepository.findNearby({
+    originId: id,
+    latitude,
+    longitude,
+    radiusKm,
+    limit,
+  });
+
+  return {
+    origin: {
+      id: origin.id,
+      arabicName: origin.arabicName,
+      englishName: origin.englishName,
+      latitude,
+      longitude,
+    },
+    radiusKm,
+    villages: villages.map((village) => ({
+      ...village,
+      distanceKm: Math.round(village.distanceKm * 100) / 100,
+    })),
+  };
+};
+
 // ---------- Writes ----------
 
 const submitVillage = async (data, submitterId) => {
@@ -166,6 +208,7 @@ export {
   listUserSubmissions,
   listReviewQueue,
   getApprovedVillage,
+  getNearbyVillages,
   submitVillage,
   updateVillage,
   deleteVillage,
