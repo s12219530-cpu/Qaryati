@@ -67,6 +67,10 @@ model Village {
   @@index([englishName])
   @@index([status])
   @@index([submittedById])
+  // Trigram indexes make substring search (ILIKE '%term%') index-backed.
+  // The B-tree indexes above still serve sorting by name.
+  @@index([arabicName(ops: raw("gin_trgm_ops"))], type: Gin, map: "Village_arabicName_trgm_idx")
+  @@index([englishName(ops: raw("gin_trgm_ops"))], type: Gin, map: "Village_englishName_trgm_idx")
 }
 
 enum VillageStatus {
@@ -91,6 +95,7 @@ model AlternativeVillageName {
   createdAt DateTime @default(now())
 
   @@index([villageId])
+  @@index([name(ops: raw("gin_trgm_ops"))], type: Gin, map: "AlternativeVillageName_name_trgm_idx")
 }
 
 // ======================================================
