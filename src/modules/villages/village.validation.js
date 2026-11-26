@@ -54,6 +54,15 @@ const mySubmissionsQuerySchema = villageListQuerySchema.extend({
   status: z.enum(VILLAGE_STATUSES).optional(),
 });
 
+const nearbyQuerySchema = z.object({
+  radiusKm: z.string()
+    .regex(/^\d+(\.\d+)?$/, "Must be a positive number")
+    .transform(Number)
+    .pipe(z.number().min(0.1).max(100))
+    .default(10),
+  limit: positiveIntegerString(50).default(10),
+}).strict();
+
 const reviewQueueQuerySchema = villageListQuerySchema.extend({
   status: z.enum(VILLAGE_STATUSES).default("PENDING"),
 });
@@ -66,4 +75,5 @@ export {
   villageListQuerySchema,
   mySubmissionsQuerySchema,
   reviewQueueQuerySchema,
+  nearbyQuerySchema,
 };

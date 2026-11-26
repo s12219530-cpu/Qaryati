@@ -24,6 +24,18 @@ const getVillage = async (req, res) => {
   return res.status(200).json({ data: village });
 };
 
+const getNearbyVillages = async (req, res) => {
+  const { origin, radiusKm, villages } = await villageService.getNearbyVillages(
+    req.validated.params.id,
+    req.validated.query
+  );
+
+  return res.status(200).json({
+    data: villages,
+    meta: { origin, radiusKm, count: villages.length },
+  });
+};
+
 const submitVillage = async (req, res) => {
   const village = await villageService.submitVillage(
     req.validated.body,
@@ -84,6 +96,7 @@ export {
   listMySubmissions,
   listReviewQueue,
   getVillage,
+  getNearbyVillages,
   submitVillage,
   updateVillage,
   deleteVillage,
