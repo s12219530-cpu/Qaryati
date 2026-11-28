@@ -2,6 +2,7 @@ import * as sourceRepository from "./source.repository.js";
 import * as auditService from "../audit/audit.service.js";
 import { withTransaction } from "../../config/db.js";
 import { AppError } from "../../utils/AppError.js";
+import { translateDbError } from "../../utils/dbErrors.js";
 import { buildPaginationMeta } from "../../utils/pagination.js";
 
 const ENTITY = "Source";
@@ -77,11 +78,11 @@ const deleteSource = async (id, actorId) => {
     });
   } catch (error) {
     // The database enforces retention even when a citation is created concurrently.
-    if (error.code === "P2003") {
-      throw AppError.conflict("SOURCE_IN_USE", "Source has citations; update those records first");
-    }
-    if (error.code === "P2025") throw sourceNotFound();
-    throw error;
+    throw translateDbError(error, {
+      foreignKey: () =>
+        AppError.conflict("SOURCE_IN_USE", "Source has citations; update those records first"),
+      notFound: sourceNotFound,
+    });
   }
 };
 

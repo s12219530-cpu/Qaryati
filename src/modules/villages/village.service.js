@@ -2,6 +2,7 @@ import * as villageRepository from "./village.repository.js";
 import * as auditService from "../audit/audit.service.js";
 import { withTransaction } from "../../config/db.js";
 import { AppError } from "../../utils/AppError.js";
+import { translateDbError } from "../../utils/dbErrors.js";
 import { buildPaginationMeta } from "../../utils/pagination.js";
 
 const ENTITY = "Village";
@@ -9,20 +10,10 @@ const { AuditAction } = auditService;
 
 const villageNotFound = () => AppError.notFound("Village not found");
 
-const mapWriteError = (error) => {
-  if (error.code === "P2025") return villageNotFound();
+const mapWriteError = (error) =>
+  translateDbError(error, { notFound: villageNotFound });
 
-  if (error.code === "P2003") {
-    return AppError.conflict(
-      "FOREIGN_KEY_CONFLICT",
-      "Related data changed or prevents this operation"
-    );
-  }
-
-  return error;
-};
-
-/** Runs `work(tx)` in a transaction and maps Prisma errors to API errors. */
+/** Runs `work(tx)` in a transaction and maps database errors to API errors. */
 const inTransaction = async (work) => {
   try {
     return await withTransaction(work);
