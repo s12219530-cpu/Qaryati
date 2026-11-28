@@ -25,7 +25,9 @@
     {"name":"Sources","description":"Reusable citations and citation counts."},
     {"name":"Governorates","description":"Public governorate reference data."},
     {"name":"Audit","description":"Administrator access to the change log."},
-    {"name":"Geocoding","description":"External place searches through Nominatim."}
+    {"name":"Geocoding","description":"External place searches through Nominatim."},
+    {"name":"Municipalities","description":"Geographic reference records scoped to a governorate."},
+    {"name":"Cities","description":"Geographic reference records scoped to a governorate."}
   ],
   "paths": {
     "/": {
@@ -143,6 +145,7 @@
         "parameters": [
           {"name":"search","in":"query","schema":{"type":"string","maxLength":100}},
           {"name":"governorateId","in":"query","schema":{"type":"integer","minimum":1,"maximum":2147483647}},
+          {"name":"municipalityId","in":"query","schema":{"type":"integer","minimum":1,"maximum":2147483647}},
           {
             "name": "sortBy",
             "in": "query",
@@ -204,7 +207,20 @@
           "400": {"$ref":"#/components/responses/InvalidRequest"},
           "401": {"$ref":"#/components/responses/Unauthorized"},
           "404": {"$ref":"#/components/responses/NotFound"},
-          "409": {"$ref":"#/components/responses/Conflict"},
+          "409": {
+            "description": "The municipality is outside the village's governorate, or related data changed.",
+            "content": {
+              "application/json": {
+                "schema": {"$ref":"#/components/schemas/Error"},
+                "example": {
+                  "error": {
+                    "code": "MUNICIPALITY_GOVERNORATE_MISMATCH",
+                    "message": "Municipality must belong to the village's governorate"
+                  }
+                }
+              }
+            }
+          },
           "413": {"$ref":"#/components/responses/TooLarge"},
           "500": {"$ref":"#/components/responses/Internal"}
         }
@@ -220,6 +236,7 @@
         "parameters": [
           {"name":"search","in":"query","schema":{"type":"string","maxLength":100}},
           {"name":"governorateId","in":"query","schema":{"type":"integer","minimum":1,"maximum":2147483647}},
+          {"name":"municipalityId","in":"query","schema":{"type":"integer","minimum":1,"maximum":2147483647}},
           {
             "name": "sortBy",
             "in": "query",
@@ -262,6 +279,7 @@
         "parameters": [
           {"name":"search","in":"query","schema":{"type":"string","maxLength":100}},
           {"name":"governorateId","in":"query","schema":{"type":"integer","minimum":1,"maximum":2147483647}},
+          {"name":"municipalityId","in":"query","schema":{"type":"integer","minimum":1,"maximum":2147483647}},
           {
             "name": "sortBy",
             "in": "query",
@@ -330,7 +348,7 @@
         "tags": ["Villages"],
         "summary": "Update village fields",
         "operationId": "updateVillage",
-        "description": "Omitted fields are unchanged. Set englishName to null to clear it. Moderation fields are controlled by the review endpoints.",
+        "description": "Omitted fields are unchanged. Set englishName to null to clear it. Moderation fields are controlled by the review endpoints. When changing governorate, supply a matching municipality or clear municipalityId in the same request.",
         "security": [{"bearerAuth":[]}],
         "x-roles": ["EDITOR","ADMIN"],
         "requestBody": {
@@ -356,7 +374,20 @@
           "401": {"$ref":"#/components/responses/Unauthorized"},
           "403": {"$ref":"#/components/responses/Forbidden"},
           "404": {"$ref":"#/components/responses/NotFound"},
-          "409": {"$ref":"#/components/responses/Conflict"},
+          "409": {
+            "description": "The municipality is outside the village's governorate, or related data changed.",
+            "content": {
+              "application/json": {
+                "schema": {"$ref":"#/components/schemas/Error"},
+                "example": {
+                  "error": {
+                    "code": "MUNICIPALITY_GOVERNORATE_MISMATCH",
+                    "message": "Municipality must belong to the village's governorate"
+                  }
+                }
+              }
+            }
+          },
           "413": {"$ref":"#/components/responses/TooLarge"},
           "500": {"$ref":"#/components/responses/Internal"}
         }
@@ -2186,7 +2217,10 @@
                 "HistoricalEvent",
                 "HeritageItem",
                 "Landmark",
-                "PublicFacility"
+                "PublicFacility",
+                "Municipality",
+                "City",
+                "VillageNearbyCity"
               ]
             }
           },
@@ -2275,6 +2309,347 @@
               }
             }
           }
+        }
+      }
+    },
+    "/api/v1/municipalities": {
+      "get": {
+        "tags": ["Municipalities"],
+        "summary": "List municipalities",
+        "operationId": "listMunicipalities",
+        "description": "Ordered by Arabic name, then ID.",
+        "parameters": [
+          {"name":"governorateId","in":"query","schema":{"type":"integer","minimum":1,"maximum":2147483647}},
+          {"name":"search","in":"query","schema":{"type":"string","minLength":1,"maxLength":200}},
+          {"name":"page","in":"query","schema":{"type":"integer","minimum":1,"maximum":100000,"default":1}},
+          {"name":"limit","in":"query","schema":{"type":"integer","minimum":1,"maximum":100,"default":10}}
+        ],
+        "responses": {
+          "200": {
+            "description": "Page of records.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["data","pagination"],
+                  "properties": {
+                    "data": {"type":"array","items":{"$ref":"#/components/schemas/Municipality"}},
+                    "pagination": {"$ref":"#/components/schemas/Pagination"}
+                  }
+                }
+              }
+            }
+          },
+          "400": {"$ref":"#/components/responses/InvalidRequest"},
+          "500": {"$ref":"#/components/responses/Internal"}
+        }
+      },
+      "post": {
+        "tags": ["Municipalities"],
+        "summary": "Register a municipality",
+        "operationId": "createMunicipality",
+        "security": [{"bearerAuth":[]}],
+        "x-roles": ["EDITOR","ADMIN"],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {"$ref":"#/components/schemas/GeographicPlaceCreate"},
+              "example": {"arabicName":"بلدية بيتا","governorateId":1}
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["data"],
+                  "properties": {"data":{"$ref":"#/components/schemas/Municipality"}}
+                }
+              }
+            },
+            "headers": {"Location":{"description":"Path to the new reference record.","schema":{"type":"string"}}}
+          },
+          "400": {"$ref":"#/components/responses/InvalidRequest"},
+          "401": {"$ref":"#/components/responses/Unauthorized"},
+          "403": {"$ref":"#/components/responses/Forbidden"},
+          "404": {"$ref":"#/components/responses/NotFound"},
+          "409": {
+            "description": "The Arabic name is already registered in this governorate, or a relation changed.",
+            "content": {
+              "application/json": {
+                "schema": {"$ref":"#/components/schemas/Error"},
+                "example": {
+                  "error": {
+                    "code": "DUPLICATE_PLACE",
+                    "message": "Municipality with this Arabic name already exists in that governorate"
+                  }
+                }
+              }
+            }
+          },
+          "413": {"$ref":"#/components/responses/TooLarge"},
+          "500": {"$ref":"#/components/responses/Internal"}
+        }
+      }
+    },
+    "/api/v1/municipalities/{id}": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {"type":"integer","minimum":1,"maximum":2147483647}
+        }
+      ],
+      "get": {
+        "tags": ["Municipalities"],
+        "summary": "Read a municipality",
+        "operationId": "getMunicipality",
+        "responses": {
+          "200": {
+            "description": "Reference record.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["data"],
+                  "properties": {"data":{"$ref":"#/components/schemas/Municipality"}}
+                }
+              }
+            }
+          },
+          "400": {"$ref":"#/components/responses/InvalidRequest"},
+          "404": {"$ref":"#/components/responses/NotFound"},
+          "500": {"$ref":"#/components/responses/Internal"}
+        }
+      }
+    },
+    "/api/v1/cities": {
+      "get": {
+        "tags": ["Cities"],
+        "summary": "List cities",
+        "operationId": "listCities",
+        "description": "Ordered by Arabic name, then ID.",
+        "parameters": [
+          {"name":"governorateId","in":"query","schema":{"type":"integer","minimum":1,"maximum":2147483647}},
+          {"name":"search","in":"query","schema":{"type":"string","minLength":1,"maxLength":200}},
+          {"name":"page","in":"query","schema":{"type":"integer","minimum":1,"maximum":100000,"default":1}},
+          {"name":"limit","in":"query","schema":{"type":"integer","minimum":1,"maximum":100,"default":10}}
+        ],
+        "responses": {
+          "200": {
+            "description": "Page of records.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["data","pagination"],
+                  "properties": {
+                    "data": {"type":"array","items":{"$ref":"#/components/schemas/City"}},
+                    "pagination": {"$ref":"#/components/schemas/Pagination"}
+                  }
+                }
+              }
+            }
+          },
+          "400": {"$ref":"#/components/responses/InvalidRequest"},
+          "500": {"$ref":"#/components/responses/Internal"}
+        }
+      },
+      "post": {
+        "tags": ["Cities"],
+        "summary": "Register a city",
+        "operationId": "createCity",
+        "security": [{"bearerAuth":[]}],
+        "x-roles": ["EDITOR","ADMIN"],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {"$ref":"#/components/schemas/GeographicPlaceCreate"},
+              "example": {"arabicName":"نابلس","governorateId":1}
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created.",
+            "content": {
+              "application/json": {
+                "schema": {"type":"object","required":["data"],"properties":{"data":{"$ref":"#/components/schemas/City"}}}
+              }
+            },
+            "headers": {"Location":{"description":"Path to the new reference record.","schema":{"type":"string"}}}
+          },
+          "400": {"$ref":"#/components/responses/InvalidRequest"},
+          "401": {"$ref":"#/components/responses/Unauthorized"},
+          "403": {"$ref":"#/components/responses/Forbidden"},
+          "404": {"$ref":"#/components/responses/NotFound"},
+          "409": {
+            "description": "The Arabic name is already registered in this governorate, or a relation changed.",
+            "content": {
+              "application/json": {
+                "schema": {"$ref":"#/components/schemas/Error"},
+                "example": {
+                  "error": {"code":"DUPLICATE_PLACE","message":"City with this Arabic name already exists in that governorate"}
+                }
+              }
+            }
+          },
+          "413": {"$ref":"#/components/responses/TooLarge"},
+          "500": {"$ref":"#/components/responses/Internal"}
+        }
+      }
+    },
+    "/api/v1/cities/{id}": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {"type":"integer","minimum":1,"maximum":2147483647}
+        }
+      ],
+      "get": {
+        "tags": ["Cities"],
+        "summary": "Read a city",
+        "operationId": "getCity",
+        "responses": {
+          "200": {
+            "description": "Reference record.",
+            "content": {
+              "application/json": {
+                "schema": {"type":"object","required":["data"],"properties":{"data":{"$ref":"#/components/schemas/City"}}}
+              }
+            }
+          },
+          "400": {"$ref":"#/components/responses/InvalidRequest"},
+          "404": {"$ref":"#/components/responses/NotFound"},
+          "500": {"$ref":"#/components/responses/Internal"}
+        }
+      }
+    },
+    "/api/v1/villages/{villageId}/nearby-cities": {
+      "parameters": [
+        {
+          "name": "villageId",
+          "in": "path",
+          "required": true,
+          "schema": {"type":"integer","minimum":1,"maximum":2147483647}
+        }
+      ],
+      "get": {
+        "tags": ["Villages"],
+        "summary": "List curated nearby-city links",
+        "operationId": "listNearbyCities",
+        "description": "The parent village must be approved. Results are sorted by city ID.",
+        "parameters": [
+          {"name":"page","in":"query","schema":{"type":"integer","minimum":1,"maximum":100000,"default":1}},
+          {"name":"limit","in":"query","schema":{"type":"integer","minimum":1,"maximum":100,"default":10}}
+        ],
+        "responses": {
+          "200": {
+            "description": "Page of linked cities.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["data","pagination"],
+                  "properties": {
+                    "data": {"type":"array","items":{"$ref":"#/components/schemas/VillageNearbyCity"}},
+                    "pagination": {"$ref":"#/components/schemas/Pagination"}
+                  }
+                }
+              }
+            }
+          },
+          "400": {"$ref":"#/components/responses/InvalidRequest"},
+          "404": {"$ref":"#/components/responses/NotFound"},
+          "500": {"$ref":"#/components/responses/Internal"}
+        }
+      },
+      "post": {
+        "tags": ["Villages"],
+        "summary": "Link a city to an approved village",
+        "operationId": "linkNearbyCity",
+        "description": "The city can belong to any governorate. Each village and city pair is unique.",
+        "security": [{"bearerAuth":[]}],
+        "x-roles": ["EDITOR","ADMIN"],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {"$ref":"#/components/schemas/NearbyCityLinkCreate"},
+              "example": {"cityId":2,"note":"Nearby market town."}
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["data"],
+                  "properties": {"data":{"$ref":"#/components/schemas/VillageNearbyCity"}}
+                }
+              }
+            }
+          },
+          "400": {"$ref":"#/components/responses/InvalidRequest"},
+          "401": {"$ref":"#/components/responses/Unauthorized"},
+          "403": {"$ref":"#/components/responses/Forbidden"},
+          "404": {"$ref":"#/components/responses/NotFound"},
+          "409": {
+            "description": "The link already exists or related data changed.",
+            "content": {
+              "application/json": {
+                "schema": {"$ref":"#/components/schemas/Error"},
+                "example": {"error":{"code":"DUPLICATE_CITY_LINK","message":"The city is already linked to this village"}}
+              }
+            }
+          },
+          "413": {"$ref":"#/components/responses/TooLarge"},
+          "500": {"$ref":"#/components/responses/Internal"}
+        }
+      }
+    },
+    "/api/v1/villages/{villageId}/nearby-cities/{cityId}": {
+      "parameters": [
+        {
+          "name": "villageId",
+          "in": "path",
+          "required": true,
+          "schema": {"type":"integer","minimum":1,"maximum":2147483647}
+        },
+        {
+          "name": "cityId",
+          "in": "path",
+          "required": true,
+          "schema": {"type":"integer","minimum":1,"maximum":2147483647}
+        }
+      ],
+      "delete": {
+        "tags": ["Villages"],
+        "summary": "Remove the city link from an approved village",
+        "operationId": "unlinkNearbyCity",
+        "security": [{"bearerAuth":[]}],
+        "x-roles": ["ADMIN"],
+        "responses": {
+          "200": {
+            "description": "Link removed. data.id is the deleted link's ID.",
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/DeleteResult"}}}
+          },
+          "400": {"$ref":"#/components/responses/InvalidRequest"},
+          "401": {"$ref":"#/components/responses/Unauthorized"},
+          "403": {"$ref":"#/components/responses/Forbidden"},
+          "404": {"$ref":"#/components/responses/NotFound"},
+          "500": {"$ref":"#/components/responses/Internal"}
         }
       }
     }
@@ -2519,7 +2894,8 @@
           "historicalOverview",
           "governorateId",
           "createdAt",
-          "updatedAt"
+          "updatedAt",
+          "municipalityId"
         ],
         "properties": {
           "id": {"type":"integer","minimum":1,"maximum":2147483647},
@@ -2534,7 +2910,14 @@
           "historicalOverview": {"type":"string","nullable":true},
           "governorateId": {"type":"integer","minimum":1,"maximum":2147483647},
           "createdAt": {"type":"string","format":"date-time"},
-          "updatedAt": {"type":"string","format":"date-time"}
+          "updatedAt": {"type":"string","format":"date-time"},
+          "municipalityId": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647,
+            "nullable": true,
+            "description": "Optional affiliation in the same governorate. Null clears affiliation on PATCH."
+          }
         }
       },
       "VillageSubmission": {
@@ -2557,7 +2940,8 @@
           "reviewedAt",
           "rejectionReason",
           "createdAt",
-          "updatedAt"
+          "updatedAt",
+          "municipalityId"
         ],
         "properties": {
           "id": {"type":"integer","minimum":1,"maximum":2147483647},
@@ -2577,7 +2961,14 @@
           "reviewedAt": {"type":"string","format":"date-time","nullable":true},
           "rejectionReason": {"type":"string","nullable":true},
           "createdAt": {"type":"string","format":"date-time"},
-          "updatedAt": {"type":"string","format":"date-time"}
+          "updatedAt": {"type":"string","format":"date-time"},
+          "municipalityId": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647,
+            "nullable": true,
+            "description": "Optional affiliation in the same governorate. Null clears affiliation on PATCH."
+          }
         }
       },
       "User": {
@@ -2784,7 +3175,14 @@
           "latitude": {"nullable":true,"type":"number","minimum":-90,"maximum":90},
           "longitude": {"nullable":true,"type":"number","minimum":-180,"maximum":180},
           "elevation": {"nullable":true,"type":"number"},
-          "landArea": {"nullable":true,"type":"number","minimum":0}
+          "landArea": {"nullable":true,"type":"number","minimum":0},
+          "municipalityId": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647,
+            "nullable": true,
+            "description": "Optional affiliation in the same governorate. Null clears affiliation on PATCH."
+          }
         },
         "required": ["arabicName","governorateId"],
         "additionalProperties": false
@@ -2801,7 +3199,14 @@
           "latitude": {"nullable":true,"type":"number","minimum":-90,"maximum":90},
           "longitude": {"nullable":true,"type":"number","minimum":-180,"maximum":180},
           "elevation": {"nullable":true,"type":"number"},
-          "landArea": {"nullable":true,"type":"number","minimum":0}
+          "landArea": {"nullable":true,"type":"number","minimum":0},
+          "municipalityId": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647,
+            "nullable": true,
+            "description": "Optional affiliation in the same governorate. Null clears affiliation on PATCH."
+          }
         },
         "additionalProperties": false,
         "minProperties": 1
@@ -3053,6 +3458,59 @@
         },
         "additionalProperties": false,
         "minProperties": 1
+      },
+      "GeographicPlaceCreate": {
+        "type": "object",
+        "required": ["arabicName","governorateId"],
+        "properties": {
+          "arabicName": {"type":"string","minLength":1,"maxLength":200},
+          "englishName": {"type":"string","nullable":true,"minLength":1,"maxLength":200},
+          "governorateId": {"type":"integer","minimum":1,"maximum":2147483647}
+        },
+        "additionalProperties": false
+      },
+      "Municipality": {
+        "type": "object",
+        "required": ["id","arabicName","englishName","governorateId","createdAt"],
+        "properties": {
+          "id": {"type":"integer","minimum":1,"maximum":2147483647},
+          "arabicName": {"type":"string"},
+          "englishName": {"type":"string","nullable":true},
+          "governorateId": {"type":"integer","minimum":1,"maximum":2147483647},
+          "createdAt": {"type":"string","format":"date-time"}
+        }
+      },
+      "City": {
+        "type": "object",
+        "required": ["id","arabicName","englishName","governorateId","createdAt"],
+        "properties": {
+          "id": {"type":"integer","minimum":1,"maximum":2147483647},
+          "arabicName": {"type":"string"},
+          "englishName": {"type":"string","nullable":true},
+          "governorateId": {"type":"integer","minimum":1,"maximum":2147483647},
+          "createdAt": {"type":"string","format":"date-time"}
+        }
+      },
+      "VillageNearbyCity": {
+        "type": "object",
+        "required": ["id","villageId","cityId","note","createdAt","city"],
+        "properties": {
+          "id": {"type":"integer","minimum":1,"maximum":2147483647},
+          "villageId": {"type":"integer","minimum":1,"maximum":2147483647},
+          "cityId": {"type":"integer","minimum":1,"maximum":2147483647},
+          "note": {"type":"string","nullable":true},
+          "createdAt": {"type":"string","format":"date-time"},
+          "city": {"$ref":"#/components/schemas/City"}
+        }
+      },
+      "NearbyCityLinkCreate": {
+        "type": "object",
+        "required": ["cityId"],
+        "properties": {
+          "cityId": {"type":"integer","minimum":1,"maximum":2147483647},
+          "note": {"type":"string","nullable":true,"minLength":1,"maxLength":500}
+        },
+        "additionalProperties": false
       }
     },
     "responses": {

@@ -15,7 +15,9 @@ model Governorate {
   arabicName  String   @unique
   englishName String   @unique
 
-  villages    Village[]
+  villages       Village[]
+  municipalities Municipality[]
+  cities         City[]
 
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
@@ -39,6 +41,8 @@ model Village {
 
   governorateId        Int
   governorate          Governorate @relation(fields: [governorateId], references: [id])
+  municipalityId      Int?
+  municipality        Municipality? @relation(fields: [municipalityId, governorateId], references: [id, governorateId], onDelete: Restrict, onUpdate: Restrict)
 
   // Moderation: any authenticated user submits, an ADMIN approves or rejects.
   // Only APPROVED villages are publicly visible.
@@ -58,11 +62,13 @@ model Village {
   agriculturalProducts AgriculturalProduct[]
   economicActivities   EconomicActivity[]
   publicFacilities     PublicFacility[]
+  nearbyCityLinks      VillageNearbyCity[]
 
   createdAt            DateTime @default(now())
   updatedAt            DateTime @updatedAt
 
   @@index([governorateId])
+  @@index([municipalityId, governorateId])
   @@index([arabicName])
   @@index([englishName])
   @@index([status])
@@ -77,6 +83,44 @@ enum VillageStatus {
   PENDING
   APPROVED
   REJECTED
+}
+
+model Municipality {
+  id            Int         @id @default(autoincrement())
+  arabicName    String
+  englishName   String?
+  governorateId Int
+  governorate   Governorate @relation(fields: [governorateId], references: [id])
+  villages      Village[]
+  createdAt     DateTime    @default(now())
+
+  @@unique([id, governorateId])
+  @@unique([governorateId, arabicName])
+}
+
+model City {
+  id            Int                 @id @default(autoincrement())
+  arabicName    String
+  englishName   String?
+  governorateId Int
+  governorate   Governorate         @relation(fields: [governorateId], references: [id])
+  villageLinks  VillageNearbyCity[]
+  createdAt     DateTime            @default(now())
+
+  @@unique([governorateId, arabicName])
+}
+
+model VillageNearbyCity {
+  id        Int      @id @default(autoincrement())
+  villageId Int
+  village   Village  @relation(fields: [villageId], references: [id], onDelete: Cascade)
+  cityId    Int
+  city      City     @relation(fields: [cityId], references: [id], onDelete: Restrict)
+  note      String?
+  createdAt DateTime @default(now())
+
+  @@unique([villageId, cityId])
+  @@index([cityId])
 }
 
 // ======================================================

@@ -5,6 +5,11 @@ The [Prisma schema](../prisma/schema.prisma) and checked-in migrations define th
 ```mermaid
 erDiagram
     GOVERNORATE ||--o{ VILLAGE : contains
+    GOVERNORATE ||--o{ MUNICIPALITY : contains
+    GOVERNORATE ||--o{ CITY : contains
+    MUNICIPALITY |o--o{ VILLAGE : affiliates
+    VILLAGE ||--o{ VILLAGE_NEARBY_CITY : links
+    CITY ||--o{ VILLAGE_NEARBY_CITY : linked_from
     USER |o--o{ VILLAGE : submits
     USER |o--o{ VILLAGE : reviews
     USER |o--o{ AUDIT_LOG : acts
@@ -29,6 +34,7 @@ erDiagram
     VILLAGE {
         int id PK
         int governorateId FK
+        int municipalityId FK "nullable"
         string arabicName
         string englishName "nullable"
         decimal latitude "nullable"
@@ -38,6 +44,25 @@ erDiagram
         int reviewedById FK "nullable"
         datetime reviewedAt "nullable"
         string rejectionReason "nullable"
+    }
+    MUNICIPALITY {
+        int id PK
+        int governorateId FK
+        string arabicName
+        string englishName "nullable"
+    }
+    CITY {
+        int id PK
+        int governorateId FK
+        string arabicName
+        string englishName "nullable"
+    }
+    VILLAGE_NEARBY_CITY {
+        int id PK
+        int villageId FK
+        int cityId FK
+        string note "nullable"
+        datetime createdAt
     }
     ALTERNATIVE_VILLAGE_NAME {
         int id PK
@@ -122,6 +147,8 @@ erDiagram
 ## Modeling choices
 
 - **Village identity.** The village holds its current Arabic name, optional English name, naming origin, location description, coordinates, elevation, area, and historical overview. Alternative names are independent records with optional language and type. The governorate relation is required. Public results use the village's approval state.
+- **Administrative affiliation.** A village can have one municipality. The composite foreign key `(municipalityId, governorateId)` ensures the municipality belongs to the same governorate. An unknown municipality is stored as null. Municipalities and cities each have a unique Arabic name within their governorate.
+- **Nearby cities.** `VillageNearbyCity` saves a curated relationship and an optional note. The unique pair `(villageId, cityId)` prevents duplicate links. Cities can belong to another governorate. Deleting a village removes its links, and a referenced city cannot be deleted while links remain.
 - **Population history.** `UNIQUE(villageId, year)` protects the one-figure-per-year rule. Application validation requires a valid source for new records and rejects negative figures and future years. The underlying foreign key can still be null, so the database alone does not guarantee provenance.
 - **Citations.** Sources can be reused across population records, events, landmarks, and heritage items. The source API checks references before allowing deletion. The foreign keys are `SET NULL`, so a database-level delete or a concurrent insert/delete race can still remove a reference. A future change should decide how to retain cited sources and support direct citations for a village's `nameOrigin` and `historicalOverview`.
 - **Deletion and auditing.** Deleting a governorate is restricted while villages reference it. Deleting a village cascades to its child records. Audit entries store a logical entity type and ID, which allows them to survive deletion of the target. They store scalar snapshots on create/delete and changes by field on updates and decisions. Hard user deletion can clear audit attribution through `SET NULL`; consider a documented deactivation and retention policy. Cascading database deletes do not create individual child audit entries.
@@ -129,4 +156,4 @@ erDiagram
 
 ## Remaining data-model work
 
-Governorates cover one level of affiliation. Nearby villages are computed by distance rather than stored as links. Municipal authorities and explicit city relationships remain outside the current schema. The database also needs a defined policy for competing historical claims and simultaneous updates. These are documented gaps in the current implementation.
+Nearby villages are calculated by distance. Nearby city links are curated separately. The database still needs a defined policy for competing historical claims and simultaneous updates, and direct source links for village-level history.

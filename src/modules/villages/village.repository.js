@@ -42,10 +42,11 @@ const buildSearchFilter = (search, alternativeNameIds) => ({
   ],
 });
 
-const buildWhere = async ({ search, governorateId, status, submittedById }) => ({
+const buildWhere = async ({ search, governorateId, municipalityId, status, submittedById }) => ({
   ...(status && { status }),
   ...(submittedById !== undefined && { submittedById }),
   ...(governorateId !== undefined && { governorateId }),
+  ...(municipalityId !== undefined && { municipalityId }),
   ...(search && buildSearchFilter(search, await findIdsByAlternativeName(search))),
 });
 
@@ -85,8 +86,11 @@ const findApprovedById = (id) =>
     omit: PUBLIC_OMIT,
   });
 
-const governorateExists = async (id) =>
-  (await prisma.governorate.count({ where: { id } })) > 0;
+const governorateExists = async (id, db = prisma) =>
+  (await db.governorate.count({ where: { id } })) > 0;
+
+const findMunicipalityGovernorate = (id, db) =>
+  db.municipality.findUnique({ where: { id }, select: { governorateId: true } });
 
 const create = (data, db = prisma) =>
   db.village.create({ data });
@@ -157,6 +161,7 @@ export {
   findApprovedById,
   findNearby,
   governorateExists,
+  findMunicipalityGovernorate,
   create,
   update,
   remove,

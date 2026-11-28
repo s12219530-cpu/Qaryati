@@ -56,6 +56,10 @@ const protectedRoutes = [
   ["DELETE", "/api/v1/sources/1"],
   ["GET", "/api/v1/audit-logs"],
   ["GET", "/api/v1/auth/me"],
+  ["POST", "/api/v1/municipalities"],
+  ["POST", "/api/v1/cities"],
+  ["POST", "/api/v1/villages/1/nearby-cities"],
+  ["DELETE", "/api/v1/villages/1/nearby-cities/2"],
 ];
 
 for (const [method, path] of protectedRoutes) {

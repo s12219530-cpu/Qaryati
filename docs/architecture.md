@@ -37,12 +37,12 @@ The validated request body is the input contract. Some modules put parsed values
 | --- | --- |
 | Anonymous | Read public records and look up places with geocoding. |
 | Viewer | Submit a village and read their own submissions. |
-| Editor | Viewer access plus editing villages and creating or updating related records and sources. |
-| Administrator | Editor access plus moderation, deletion, and audit-log reads. |
+| Editor | Viewer access plus editing villages, creating or updating related records and sources, creating municipalities and cities, and linking nearby cities to approved villages. |
+| Administrator | Editor access plus moderation, deletion, unlinking nearby cities, and audit-log reads. |
 
 Registration creates viewers. The API signs HS256 bearer tokens using the configured JWT secret and reloads the user on protected requests to enforce current role and activity state. Bcrypt hashes passwords. Village submissions start pending and stay private until approval. An administrator's decision checks the pending state within the update, and the workflow rejects a second decision with a conflict. Audited writes and their entries share a transaction. See [ADR 002](adr/002-moderation-and-transactional-audit.md).
 
-The existing population policy accepts one figure per village and year and rejects duplicates with `409`. An editor can correct an accepted figure through an audited update. Optional attributes such as English names or coordinates can be unknown. A follow-up policy is still needed for retaining competing evidence and preventing concurrent overwrites across resources. The [database design](database.md) identifies the remaining citation and retention gaps.
+The existing population policy accepts one figure per village and year and rejects duplicates with `409`. An editor can correct an accepted figure through an audited update. Optional attributes such as English names, coordinates, and municipality can be unknown. Municipal affiliation must agree with the village's governorate. City links can represent nearby places in another governorate and are maintained by editors and administrators. A follow-up policy is still needed for retaining competing evidence and preventing concurrent overwrites across resources. The [database design](database.md) identifies the remaining citation and retention gaps.
 
 ## External integration and performance
 
