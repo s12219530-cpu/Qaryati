@@ -9,6 +9,8 @@ import auditRoutes from "./modules/audit/audit.routes.js";
 import geocodingRoutes from "./modules/geocoding/geocoding.routes.js";
 import { notFoundHandler, errorHandler } from "./middleware/errorHandler.js";
 import { requestContext } from "./middleware/requestContext.js";
+import { createCors } from "./middleware/cors.js";
+import { securityConfig } from "./config/security.js";
 import alternativeNameRoutes from "./modules/alternativeNames/alternativeName.routes.js";
 import historicalEventRoutes from "./modules/historicalEvents/historicalEvent.routes.js";
 import heritageRoutes from "./modules/heritage/heritage.routes.js";
@@ -21,7 +23,10 @@ const API_PREFIX = "/api/v1";
 
 const app = express();
 
+app.set("trust proxy", securityConfig.trustProxy);
+
 app.use(requestContext);
+app.use(createCors(securityConfig.corsOrigins));
 app.use(express.json());
 
 app.get("/", (req, res) => {

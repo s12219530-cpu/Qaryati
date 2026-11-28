@@ -192,6 +192,17 @@ JWT bearer tokens (HS256). Register or log in to get an `accessToken`, then send
 
 The user is reloaded on every request, so deactivating an account or changing a role takes effect immediately. Passwords are hashed with bcrypt (8–72 characters).
 
+
+### Security settings
+
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `CORS_ORIGINS` | empty (no cross-origin access) | Comma-separated browser origins allowed to call the API |
+| `AUTH_RATE_LIMIT_MAX` | `10` | Login or registration attempts per client IP per window |
+| `AUTH_RATE_LIMIT_WINDOW_MS` | `900000` | Rate-limit window (15 minutes) |
+| `TRUST_PROXY` | `0` | Number of reverse proxies in front of the API, so `req.ip` is the real client |
+
+Login and registration have separate counters. Exceeding the limit returns `429 TOO_MANY_REQUESTS` with a `Retry-After` header.
 ### Roles
 
 | Role | Can |
@@ -331,6 +342,7 @@ All errors share one format:
 | `404` | `NOT_FOUND`, `ROUTE_NOT_FOUND` |
 | `409` | `ALREADY_REVIEWED`, `EMAIL_TAKEN`, `SOURCE_IN_USE`, `DUPLICATE_RECORD`, `FOREIGN_KEY_CONFLICT` |
 | `413` | `PAYLOAD_TOO_LARGE` |
+| `429` | `TOO_MANY_REQUESTS`: too many login or registration attempts; see `Retry-After` |
 | `422` | `COORDINATES_MISSING`: the village has no coordinates for a distance search |
 | `500` | `INTERNAL_SERVER_ERROR` |
 
