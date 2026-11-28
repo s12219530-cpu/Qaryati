@@ -1,106 +1,56 @@
-import * as populationService from "./population.service.js";
-import { logUnexpectedError } from "../../middleware/requestContext.js";
+import * as service from "./population.service.js";
 
-const handleError = (res, error) => {
-  if (!error.status) {
-    logUnexpectedError(res, error);
-  }
-
-  return res.status(error.status || 500).json({
-    error: {
-      code: error.status ? error.code : "INTERNAL_SERVER_ERROR",
-      message: error.status
-        ? error.message
-        : "Internal server error",
-    },
-  });
-};
+// Express 5 forwards rejected promises to the shared error handler,
+// so handlers contain no try/catch and errors share one response format.
 
 const getPopulationHistory = async (req, res) => {
-  try {
-    const villageId = Number(req.params.villageId);
+  const { villageId } = req.validated.params;
+  const items = await service.getPopulationHistory(villageId);
 
-    const records = await populationService.getPopulationHistory(
-      villageId
-    );
-
-    return res.status(200).json({ data: records });
-  } catch (error) {
-    return handleError(res, error);
-  }
+  return res.json({ data: items });
 };
 
 const getPopulationRecord = async (req, res) => {
-  try {
-    const villageId = Number(req.params.villageId);
-    const recordId = Number(req.params.recordId);
+  const { villageId, recordId } = req.validated.params;
+  const item = await service.getPopulationRecord(villageId, recordId);
 
-    const record = await populationService.getPopulationRecord(
-      villageId,
-      recordId
-    );
-
-    return res.status(200).json({ data: record });
-  } catch (error) {
-    return handleError(res, error);
-  }
+  return res.json({ data: item });
 };
 
 const createPopulationRecord = async (req, res) => {
-  try {
-    const villageId = Number(req.params.villageId);
+  const { villageId } = req.validated.params;
+  const item = await service.createPopulationRecord(
+    villageId,
+    req.validated.body,
+    req.user.id,
+  );
 
-    const record = await populationService.createPopulationRecord(
-      villageId,
-      req.body,
-      req.user.id
-    );
-
-    return res
-      .location(`/api/v1/villages/${villageId}/population/${record.id}`)
-      .status(201)
-      .json({ data: record });
-  } catch (error) {
-    return handleError(res, error);
-  }
+  return res
+    .location(`${req.baseUrl}/${item.id}`)
+    .status(201)
+    .json({ data: item });
 };
 
 const updatePopulationRecord = async (req, res) => {
-  try {
-    const villageId = Number(req.params.villageId);
-    const recordId = Number(req.params.recordId);
+  const { villageId, recordId } = req.validated.params;
+  const item = await service.updatePopulationRecord(
+    villageId,
+    recordId,
+    req.validated.body,
+    req.user.id,
+  );
 
-    const record = await populationService.updatePopulationRecord(
-      villageId,
-      recordId,
-      req.body,
-      req.user.id
-    );
-
-    return res.status(200).json({ data: record });
-  } catch (error) {
-    return handleError(res, error);
-  }
+  return res.json({ data: item });
 };
 
 const deletePopulationRecord = async (req, res) => {
-  try {
-    const villageId = Number(req.params.villageId);
-    const recordId = Number(req.params.recordId);
+  const { villageId, recordId } = req.validated.params;
+  await service.deletePopulationRecord(villageId, recordId, req.user.id);
 
-    await populationService.deletePopulationRecord(
-      villageId,
-      recordId,
-      req.user.id
-    );
-
-    return res.status(200).json({
-      message: "Population record deleted successfully",
-      data: { id: recordId },
-    });
-  } catch (error) {
-    return handleError(res, error);
-  }
+  return res.json({
+    message: "Population record deleted successfully",
+    data: { id: recordId },
+  });
 };
 
 export {

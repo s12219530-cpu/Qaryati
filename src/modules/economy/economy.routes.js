@@ -1,56 +1,50 @@
-import express from "express";
-import * as economyController from "./economy.controller.js";
-
+import { Router } from "express";
 import { authenticate, authorize } from "../../middleware/auth.js";
-
+import { validate } from "../../middleware/validate.js";
+import * as controller from "./economy.controller.js";
 import {
+  villageParams,
+  activityParams,
   createEconomySchema,
   updateEconomySchema,
-  validateBody,
-  validateIds,
 } from "./economy.validation.js";
 
-const economyRoutes = express.Router({ mergeParams: true });
+const router = Router({ mergeParams: true });
 
-economyRoutes.use(validateIds);
+const validateVillage = validate(villageParams, "params");
+const validateItem = validate(activityParams, "params");
 
 // Public routes
-economyRoutes.get(
-  "/",
-  economyController.getEconomicActivities
-);
+router.get("/", validateVillage, controller.getEconomicActivities);
 
-economyRoutes.get(
-  "/:activityId",
-  validateIds,
-  economyController.getEconomicActivity
-);
+router.get("/:activityId", validateItem, controller.getEconomicActivity);
 
 // ADMIN and EDITOR
-economyRoutes.post(
+router.post(
   "/",
   authenticate,
   authorize("ADMIN", "EDITOR"),
-  validateBody(createEconomySchema),
-  economyController.createEconomicActivity
+  validateVillage,
+  validate(createEconomySchema),
+  controller.createEconomicActivity,
 );
 
-economyRoutes.patch(
+router.patch(
   "/:activityId",
   authenticate,
   authorize("ADMIN", "EDITOR"),
-  validateIds,
-  validateBody(updateEconomySchema),
-  economyController.updateEconomicActivity
+  validateItem,
+  validate(updateEconomySchema),
+  controller.updateEconomicActivity,
 );
 
 // ADMIN only
-economyRoutes.delete(
+router.delete(
   "/:activityId",
   authenticate,
   authorize("ADMIN"),
-  validateIds,
-  economyController.deleteEconomicActivity
+  validateItem,
+  controller.deleteEconomicActivity,
 );
 
-export default economyRoutes;
+export default router;

@@ -1,36 +1,24 @@
 import * as populationRepository from "./population.repository.js";
 import * as auditService from "../audit/audit.service.js";
 import { withTransaction } from "../../config/db.js";
-
-const createError = (status, code, message) => {
-  const error = new Error(message);
-  error.status = status;
-  error.code = code;
-  return error;
-};
+import { AppError } from "../../utils/AppError.js";
 
 const handleWriteError = (error) => {
   if (error.code === "P2002") {
-    throw createError(
-      409,
+    throw AppError.conflict(
       "DUPLICATE_RECORD",
-      "A population record already exists for this village and year"
+      "A population record already exists for this village and year",
     );
   }
 
   if (error.code === "P2025") {
-    throw createError(
-      404,
-      "NOT_FOUND",
-      "Population record not found"
-    );
+    throw AppError.notFound("Population record not found");
   }
 
   if (error.code === "P2003") {
-    throw createError(
-      409,
+    throw AppError.conflict(
       "FOREIGN_KEY_CONFLICT",
-      "Related village or source changed or no longer exists"
+      "Related village or source changed or no longer exists",
     );
   }
 
@@ -41,7 +29,7 @@ const requireVillage = async (villageId) => {
   const village = await populationRepository.findVillageById(villageId);
 
   if (!village) {
-    throw createError(404, "NOT_FOUND", "Village not found");
+    throw AppError.notFound("Village not found");
   }
 };
 
@@ -49,7 +37,7 @@ const requireSource = async (sourceId) => {
   const source = await populationRepository.findSourceById(sourceId);
 
   if (!source) {
-    throw createError(404, "NOT_FOUND", "Source not found");
+    throw AppError.notFound("Source not found");
   }
 };
 
@@ -68,11 +56,7 @@ const getPopulationRecord = async (villageId, recordId) => {
   );
 
   if (!record) {
-    throw createError(
-      404,
-      "NOT_FOUND",
-      "Population record not found"
-    );
+    throw AppError.notFound("Population record not found");
   }
 
   return record;
@@ -88,10 +72,9 @@ const createPopulationRecord = async (villageId, data, actorId) => {
   );
 
   if (existing) {
-    throw createError(
-      409,
+    throw AppError.conflict(
       "DUPLICATE_RECORD",
-      "A population record already exists for this village and year"
+      "A population record already exists for this village and year",
     );
   }
 
@@ -127,10 +110,9 @@ const updatePopulationRecord = async (villageId, recordId, data, actorId) => {
     );
 
     if (existing && existing.id !== recordId) {
-      throw createError(
-        409,
+      throw AppError.conflict(
         "DUPLICATE_RECORD",
-        "A population record already exists for this village and year"
+        "A population record already exists for this village and year",
       );
     }
   }

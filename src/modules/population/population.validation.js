@@ -1,6 +1,15 @@
 import { z } from "zod";
+import { MAX_DATABASE_ID, positiveIntegerString } from "../../utils/pagination.js";
 
-const databaseId = z.number().int().positive().max(2147483647);
+const databaseId = z.number().int().positive().max(MAX_DATABASE_ID);
+
+const villageParams = z.object({
+  villageId: positiveIntegerString(),
+});
+
+const recordParams = villageParams.extend({
+  recordId: positiveIntegerString(),
+});
 
 const createPopulationSchema = z.object({
   population: z.number().int().min(0).max(2147483647),
@@ -25,48 +34,9 @@ const updatePopulationSchema = createPopulationSchema
     { message: "At least one field is required" }
   );
 
-const validateBody = (schema) => (req, res, next) => {
-  const result = schema.safeParse(req.body);
-
-  if (!result.success) {
-    return res.status(400).json({
-      error: {
-        code: "VALIDATION_ERROR",
-        message: "Invalid population data",
-        details: result.error.issues,
-      },
-    });
-  }
-
-  req.body = result.data;
-  next();
-};
-
-const validateIds = (req, res, next) => {
-  for (const field of ["villageId", "recordId"]) {
-    const value = req.params[field];
-
-    if (value === undefined) continue;
-
-    if (
-      !/^[1-9]\d*$/.test(value) ||
-      !databaseId.safeParse(Number(value)).success
-    ) {
-      return res.status(400).json({
-        error: {
-          code: "VALIDATION_ERROR",
-          message: `Invalid ${field}`,
-        },
-      });
-    }
-  }
-
-  next();
-};
-
 export {
+  villageParams,
+  recordParams,
   createPopulationSchema,
   updatePopulationSchema,
-  validateBody,
-  validateIds,
 };

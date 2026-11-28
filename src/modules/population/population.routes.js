@@ -1,54 +1,50 @@
 import { Router } from "express";
+import { authenticate, authorize } from "../../middleware/auth.js";
+import { validate } from "../../middleware/validate.js";
 import * as controller from "./population.controller.js";
 import {
-  authenticate,
-  authorize,
-} from "../../middleware/auth.js";
-import {
+  villageParams,
+  recordParams,
   createPopulationSchema,
   updatePopulationSchema,
-  validateBody,
-  validateIds,
 } from "./population.validation.js";
 
 const router = Router({ mergeParams: true });
 
-router.get(
-  "/",
-  validateIds,
-  controller.getPopulationHistory
-);
+const validateVillage = validate(villageParams, "params");
+const validateItem = validate(recordParams, "params");
 
-router.get(
-  "/:recordId",
-  validateIds,
-  controller.getPopulationRecord
-);
+// Public routes
+router.get("/", validateVillage, controller.getPopulationHistory);
 
+router.get("/:recordId", validateItem, controller.getPopulationRecord);
+
+// ADMIN and EDITOR
 router.post(
   "/",
   authenticate,
   authorize("ADMIN", "EDITOR"),
-  validateIds,
-  validateBody(createPopulationSchema),
-  controller.createPopulationRecord
+  validateVillage,
+  validate(createPopulationSchema),
+  controller.createPopulationRecord,
 );
 
 router.patch(
   "/:recordId",
   authenticate,
   authorize("ADMIN", "EDITOR"),
-  validateIds,
-  validateBody(updatePopulationSchema),
-  controller.updatePopulationRecord
+  validateItem,
+  validate(updatePopulationSchema),
+  controller.updatePopulationRecord,
 );
 
+// ADMIN only
 router.delete(
   "/:recordId",
   authenticate,
   authorize("ADMIN"),
-  validateIds,
-  controller.deletePopulationRecord
+  validateItem,
+  controller.deletePopulationRecord,
 );
 
 export default router;

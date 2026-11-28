@@ -1,56 +1,50 @@
 import { Router } from "express";
+import { authenticate, authorize } from "../../middleware/auth.js";
+import { validate } from "../../middleware/validate.js";
 import * as controller from "./agriculture.controller.js";
 import {
-  authenticate,
-  authorize,
-} from "../../middleware/auth.js";
-import {
+  villageParams,
+  productParams,
   createAgricultureSchema,
   updateAgricultureSchema,
-  validateBody,
-  validateIds,
 } from "./agriculture.validation.js";
 
 const router = Router({ mergeParams: true });
 
+const validateVillage = validate(villageParams, "params");
+const validateItem = validate(productParams, "params");
+
 // Public routes
-router.get(
-  "/",
-  validateIds,
-  controller.getAgriculturalProducts
-);
+router.get("/", validateVillage, controller.getAgriculturalProducts);
 
-router.get(
-  "/:productId",
-  validateIds,
-  controller.getAgriculturalProduct
-);
+router.get("/:productId", validateItem, controller.getAgriculturalProduct);
 
-// Protected routes
+// ADMIN and EDITOR
 router.post(
   "/",
   authenticate,
   authorize("ADMIN", "EDITOR"),
-  validateIds,
-  validateBody(createAgricultureSchema),
-  controller.createAgriculturalProduct
+  validateVillage,
+  validate(createAgricultureSchema),
+  controller.createAgriculturalProduct,
 );
 
 router.patch(
   "/:productId",
   authenticate,
   authorize("ADMIN", "EDITOR"),
-  validateIds,
-  validateBody(updateAgricultureSchema),
-  controller.updateAgriculturalProduct
+  validateItem,
+  validate(updateAgricultureSchema),
+  controller.updateAgriculturalProduct,
 );
 
+// ADMIN only
 router.delete(
   "/:productId",
   authenticate,
   authorize("ADMIN"),
-  validateIds,
-  controller.deleteAgriculturalProduct
+  validateItem,
+  controller.deleteAgriculturalProduct,
 );
 
 export default router;

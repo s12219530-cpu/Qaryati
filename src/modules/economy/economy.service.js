@@ -1,28 +1,17 @@
 import * as economyRepository from "./economy.repository.js";
 import * as auditService from "../audit/audit.service.js";
 import { withTransaction } from "../../config/db.js";
-
-const createError = (status, code, message) => {
-  const error = new Error(message);
-  error.status = status;
-  error.code = code;
-  return error;
-};
+import { AppError } from "../../utils/AppError.js";
 
 const handleWriteError = (error) => {
   if (error.code === "P2025") {
-    throw createError(
-      404,
-      "NOT_FOUND",
-      "Economic activity not found"
-    );
+    throw AppError.notFound("Economic activity not found");
   }
 
   if (error.code === "P2003") {
-    throw createError(
-      409,
+    throw AppError.conflict(
       "FOREIGN_KEY_CONFLICT",
-      "Related data changed or prevents this operation"
+      "Related data changed or prevents this operation",
     );
   }
 
@@ -33,7 +22,7 @@ const requireVillage = async (villageId) => {
   const village = await economyRepository.findVillageById(villageId);
 
   if (!village) {
-    throw createError(404, "NOT_FOUND", "Village not found");
+    throw AppError.notFound("Village not found");
   }
 };
 
@@ -52,11 +41,7 @@ const getEconomicActivity = async (villageId, activityId) => {
   );
 
   if (!activity) {
-    throw createError(
-      404,
-      "NOT_FOUND",
-      "Economic activity not found"
-    );
+    throw AppError.notFound("Economic activity not found");
   }
 
   return activity;

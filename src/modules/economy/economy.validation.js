@@ -1,6 +1,13 @@
 import { z } from "zod";
+import { positiveIntegerString } from "../../utils/pagination.js";
 
-const databaseId = z.number().int().positive().max(2147483647);
+const villageParams = z.object({
+  villageId: positiveIntegerString(),
+});
+
+const activityParams = villageParams.extend({
+  activityId: positiveIntegerString(),
+});
 
 const createEconomySchema = z.object({
   name: z.string().trim().min(1).max(200),
@@ -13,50 +20,9 @@ const updateEconomySchema = createEconomySchema.partial().refine(
   { message: "At least one field is required" }
 );
 
-const validateBody = (schema) => (req, res, next) => {
-  const result = schema.safeParse(req.body);
-
-  if (!result.success) {
-    return res.status(400).json({
-      error: {
-        code: "VALIDATION_ERROR",
-        message: "Invalid economic activity data",
-        details: result.error.issues,
-      },
-    });
-  }
-
-  req.body = result.data;
-  next();
-};
-
-const validateIds = (req, res, next) => {
-  for (const key of ["villageId", "activityId"]) {
-    const value = req.params[key];
-
-    if (value === undefined) {
-      continue;
-    }
-
-    if (
-      !/^[1-9]\d*$/.test(value) ||
-      !databaseId.safeParse(Number(value)).success
-    ) {
-      return res.status(400).json({
-        error: {
-          code: "VALIDATION_ERROR",
-          message: `Invalid ${key}`,
-        },
-      });
-    }
-  }
-
-  next();
-};
-
 export {
+  villageParams,
+  activityParams,
   createEconomySchema,
   updateEconomySchema,
-  validateBody,
-  validateIds,
 };
