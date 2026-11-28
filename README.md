@@ -3,7 +3,7 @@
 
 Qaryati is an API backend for organizing structured information about Palestinian villages. It is an Advanced Software Engineering course project for Fall 2026, built with Node.js, Express 5, PostgreSQL, Prisma 7, and Zod.
 
-The village module supports listing, retrieving, creating, updating, and deleting villages. The database also models population history, alternative names, landmarks, heritage, agriculture, economic activities, facilities, sources, users, and audit logs. REST APIs are implemented for authentication, village moderation, sources, audit logs, population records, agricultural products, and economic activities. Other modeled resources (such as alternative names, landmarks, heritage, and facilities) still need API coverage.
+The API covers village discovery and moderation, population, alternative names, historical events, landmarks, heritage, agriculture, economy, facilities, governorates, sources, audit logs, authentication, and geocoding. Start with the [submission documentation](docs/README.md) for the full API and design references.
 
 ## Project structure
 
@@ -85,7 +85,7 @@ Use Node.js 22.12 or later in the 22.x release line, or Node.js 24 or later, npm
    npx prisma migrate deploy --config prisma7.config.ts
    ```
 
-   Confirm that `DATABASE_URL` points to the intended database before applying migrations. There is no seed script yet. Creating a village requires a governorate record already present in the database.
+   Confirm that `DATABASE_URL` points to the intended database before applying migrations. Creating a village requires an existing governorate. For a local synthetic dataset, see the [seed instructions](tests/performance/README.md).
 
 6. Start the API:
 
@@ -143,7 +143,7 @@ docker compose exec backend npx prisma migrate deploy --config prisma7.config.ts
 
 The Docker image generates Prisma Client during build. You do not need to re-run `prisma generate` for ordinary startup. The migration command above executes **inside the backend container**, against the local database configured by Compose. Do **not** use `prisma migrate reset` or `docker compose down -v` on data you want to keep.
 
-The project does not currently include an automated seed script. A governorate must be inserted before creating a village that references it.
+For synthetic governorates and villages, follow the [seed instructions](tests/performance/README.md) with an isolated local database.
 
 ### Verify the API
 
@@ -344,9 +344,11 @@ Load tests use k6 against a local database filled by the seed script (`npm run d
 
 The bottleneck was village name search (`ILIKE '%term%'` can't use B-tree indexes). It was fixed with `pg_trgm` trigram GIN indexes plus a two-step query that lets PostgreSQL combine them.
 
-## Remaining course work
+## Submission documentation
 
-Village search by alternative names, remaining resource APIs (alternative names, historical events, landmarks, heritage, facilities, governorates), raw SQL use cases, API documentation, ERD, ADRs, and load tests.
+The [documentation index](docs/README.md) links the OpenAPI reference, architecture diagram and component guide, database ERD, three ADRs, and performance evidence.
+
+Remaining implementation work includes fuller database integration tests, policies for conflicting or incomplete data, logging and security configuration, municipal affiliation, and village-history citations.
 
 ## External API Integration — Geocoding
 
@@ -425,6 +427,6 @@ The integration includes automated tests covering:
 - Timeout and retry handling.
 - Invalid provider responses.
 
-The complete application test suite passed: **44 tests, 0 failures**.
+The application test suite includes mocked geocoding scenarios. Run the current suite with npm test.
 
 The Express endpoint was also tested successfully using a real Nominatim request for Beita.

@@ -1,0 +1,59 @@
+# Architecture and operations
+
+## Scope
+
+Qaryati provides public information on approved Palestinian villages and authenticated workflows for submitting, reviewing, and maintaining records. It covers geography, population, history, heritage, landmarks, agriculture, economy, facilities, and sources. The project exposes a backend API. A separate client can use the [OpenAPI contract](openapi.json).
+
+## Components and responsibilities
+
+```mermaid
+flowchart LR
+    Client[API client] --> Express[Express application]
+    subgraph API[Qaryati modular backend]
+        Express --> Routes[Feature routes]
+        Routes --> Middleware[JWT, roles and validation]
+        Middleware --> Controller[Controllers]
+        Controller --> Service[Feature services]
+        Controller -. errors .-> Error[JSON error handler]
+        Service --> Repo[Repositories]
+        Service --> Audit[Audit service]
+        Audit --> Repo
+        Repo --> Prisma[Prisma and bound raw SQL]
+        Controller --> Geo[Geocoding service]
+    end
+    Prisma --> PG[(PostgreSQL)]
+    Geo --> Nominatim[OpenStreetMap Nominatim]
+```
+
+`src/app.js` composes HTTP routes and middleware. `src/server.js` starts the server and manages the database connection. In each database-backed feature, routes assign middleware and HTTP handlers, controllers translate requests and responses, services coordinate business rules and transactions, and repositories define queries. Authentication middleware consults the auth module to validate bearer tokens. Services pass a transaction client to repositories and the audit service when writes must commit together.
+
+Express provides a small routing layer and fits the team's JavaScript modules and Node test runner. Zod checks runtime input at the HTTP boundary. Services also enforce rules that depend on stored data, such as whether a village is visible or a source exists. Prisma keeps ordinary persistence close to the schema and migrations. PostgreSQL provides constraints, transactions, indexes, and a place to execute computed queries. The nearby endpoint uses bound raw SQL for distance calculations. A typed framework such as Nest could enforce more conventions, while separate services would allow independent scaling. The current single deployment keeps these related writes in one database transaction and reduces infrastructure for the project. See [ADR 001](adr/001-feature-modules.md).
+
+The validated request body is the input contract. Some modules put parsed values on `req.validated`, while population, agriculture, and economy retain local validators. Most responses expose the resource's scalar columns. Auth maps users to `id`, `name`, `email`, and `role`, and public village queries omit internal review fields. Date-time values use ISO JSON strings, and Prisma Decimal values serialize as strings. The nearby query deliberately returns numeric coordinates. Responses and role rules are specified in the [API reference](openapi.json).
+
+## Data quality and access
+
+| Actor | Main permissions |
+| --- | --- |
+| Anonymous | Read public records and look up places with geocoding. |
+| Viewer | Submit a village and read their own submissions. |
+| Editor | Viewer access plus editing villages and creating or updating related records and sources. |
+| Administrator | Editor access plus moderation, deletion, and audit-log reads. |
+
+Registration creates viewers. The API signs HS256 bearer tokens using the configured JWT secret and reloads the user on protected requests to enforce current role and activity state. Bcrypt hashes passwords. Village submissions start pending and stay private until approval. An administrator's decision checks the pending state within the update, and the workflow rejects a second decision with a conflict. Audited writes and their entries share a transaction. See [ADR 002](adr/002-moderation-and-transactional-audit.md).
+
+The existing population policy accepts one figure per village and year and rejects duplicates with `409`. An editor can correct an accepted figure through an audited update. Optional attributes such as English names or coordinates can be unknown. A follow-up policy is still needed for retaining competing evidence and preventing concurrent overwrites across resources. The [database design](database.md) identifies the remaining citation and retention gaps.
+
+## External integration and performance
+
+The geocoding service isolates the provider behind its module boundary. It normalizes query text, shares duplicate in-flight requests, keeps up to 200 results in a 24-hour in-memory cache, and limits the pending queue to 10. Requests start at least 1.1 seconds apart per instance, with a five-second timeout per attempt. Transient failures get one retry. Provider rate limiting and malformed responses map to structured errors. The provider-specific transport and scheduling live in the same service today. Multiple instances would need shared cache and request coordination before using a common public-provider allowance.
+
+Village name search uses PostgreSQL trigram indexes. Nearby lookup narrows candidates by coordinate bounding box before calculating distance in SQL. The application does not cache village catalog results. [ADR 003](adr/003-trigram-name-search.md) and the [performance report](performance-report.md) explain the search bottleneck, the chosen query shape, and recorded read and authenticated write results.
+
+## Deployment and verification
+
+Node runs the API with a PostgreSQL connection. The Docker Compose option starts the API and a local PostgreSQL service and exposes the API on loopback by default. Configure `DATABASE_URL`, `JWT_SECRET`, and `NOMINATIM_USER_AGENT` as appropriate for the runtime. Use separate local, test, and deployed credentials. The checked-in `.env.example` lists host settings, and the [project README](../README.md) explains the Compose variables, migration command, and synthetic seed process. Run migrations on the intended database and generate Prisma Client before starting an updated API. The `pg_trgm` extension is required by the search migration.
+
+Run `npm test` for validation, authentication/authorization, audit formatting, geography, and provider failure/caching checks. Geocoding tests use a simulated provider. The [k6 instructions](../tests/performance/README.md) describe the local synthetic dataset and repeatable load scenarios. A clean database migration plus the optional-English-name API flow was exercised on an isolated PostgreSQL instance. Broader database integration coverage for resource ownership, audit rollback, and races remains open.
+
+Current logging uses console output and Prisma logging flags. Structured request correlation and an explicit redaction policy remain operational work. The external-provider throttle is scoped to geocoding. Dedicated login/API rate limiting and an explicit CORS policy are not configured by this backend. Establish and document those controls before the API is exposed to external traffic.

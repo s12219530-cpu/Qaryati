@@ -1,0 +1,3124 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "Qaryati API",
+    "version": "1.0.0",
+    "description": "Palestinian Villages Knowledge Platform. Register or log in and send the returned accessToken as Authorization: Bearer <token> on protected requests. x-roles lists allowed roles. Domain examples are illustrative."
+  },
+  "servers": [
+    {"url":"http://localhost:3000","description":"Local Node.js server"},
+    {"url":"http://localhost:3001","description":"Docker Compose default"}
+  ],
+  "security": [],
+  "tags": [
+    {"name":"Status","description":"Basic HTTP server status."},
+    {"name":"Authentication","description":"Account registration, login and profile."},
+    {"name":"Villages","description":"Village discovery, submissions and moderation."},
+    {"name":"Population","description":"Sourced population history by village."},
+    {"name":"Agriculture","description":"Village products and crops."},
+    {"name":"Economy","description":"Local economic activities."},
+    {"name":"Alternative names","description":"Transliterations, former names and other spellings."},
+    {"name":"Historical events","description":"Village chronology and citations."},
+    {"name":"Heritage","description":"Cultural practices and related records."},
+    {"name":"Landmarks","description":"Geographic and historical points of interest."},
+    {"name":"Facilities","description":"Public services and facilities."},
+    {"name":"Sources","description":"Reusable citations and citation counts."},
+    {"name":"Governorates","description":"Public governorate reference data."},
+    {"name":"Audit","description":"Administrator access to the change log."},
+    {"name":"Geocoding","description":"External place searches through Nominatim."}
+  ],
+  "paths": {
+    "/": {
+      "get": {
+        "tags": ["Status"],
+        "summary": "Get the API status message",
+        "operationId": "getStatus",
+        "description": "This endpoint reports that the HTTP server responds.",
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {"schema":{"type":"object","required":["message"],"properties":{"message":{"type":"string"}}}}
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/register": {
+      "post": {
+        "tags": ["Authentication"],
+        "summary": "Register a VIEWER account",
+        "operationId": "register",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {"$ref":"#/components/schemas/RegisterRequest"},
+              "example": {"name":"Sample Student","email":"student@example.test","password":"example-password"}
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {"type":"object","required":["data"],"properties":{"data":{"$ref":"#/components/schemas/Session"}}}
+              }
+            }
+          },
+          "400": {"$ref":"#/components/responses/InvalidRequest"},
+          "409": {
+            "description": "The email is already registered.",
+            "content": {
+              "application/json": {
+                "schema": {"$ref":"#/components/schemas/Error"},
+                "example": {"error":{"code":"EMAIL_TAKEN","message":"An account with this email already exists"}}
+              }
+            }
+          },
+          "413": {"$ref":"#/components/responses/TooLarge"},
+          "500": {"$ref":"#/components/responses/Internal"}
+        }
+      }
+    },
+    "/api/v1/auth/login": {
+      "post": {
+        "tags": ["Authentication"],
+        "summary": "Sign in and obtain a token",
+        "operationId": "login",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {"$ref":"#/components/schemas/LoginRequest"},
+              "example": {"email":"student@example.test","password":"example-password"}
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {"type":"object","required":["data"],"properties":{"data":{"$ref":"#/components/schemas/Session"}}}
+              }
+            }
+          },
+          "400": {"$ref":"#/components/responses/InvalidRequest"},
+          "401": {"$ref":"#/components/responses/Unauthorized"},
+          "413": {"$ref":"#/components/responses/TooLarge"},
+          "500": {"$ref":"#/components/responses/Internal"}
+        }
+      }
+    },
+    "/api/v1/auth/me": {
+      "get": {
+        "tags": ["Authentication"],
+        "summary": "Read the current account",
+        "operationId": "getCurrentUser",
+        "security": [{"bearerAuth":[]}],
+        "x-roles": ["VIEWER","EDITOR","ADMIN"],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {"type":"object","required":["data"],"properties":{"data":{"$ref":"#/components/schemas/User"}}}
+              }
+            }
+          },
+          "401": {"$ref":"#/components/responses/Unauthorized"},
+          "404": {"$ref":"#/components/responses/NotFound"},
+          "500": {"$ref":"#/components/responses/Internal"}
+        }
+      }
+    },
+    "/api/v1/villages": {
+      "get": {
+        "tags": ["Villages"],
+        "summary": "List approved villages",
+        "operationId": "listVillages",
+        "description": "Search matches Arabic, English and alternative names.",
+        "parameters": [
+          {"name":"search","in":"query","schema":{"type":"string","maxLength":100}},
+          {"name":"governorateId","in":"query","schema":{"type":"integer","minimum":1,"maximum":2147483647}},
+          {
+            "name": "sortBy",
+            "in": "query",
+            "schema": {"default":"id","type":"string","enum":["id","arabicName","englishName","createdAt"]}
+          },
+          {"name":"sortOrder","in":"query","schema":{"default":"asc","type":"string","enum":["asc","desc"]}},
+          {"name":"page","in":"query","schema":{"type":"integer","minimum":1,"maximum":100000,"default":1}},
+          {"name":"limit","in":"query","schema":{"type":"integer","minimum":1,"maximum":100,"default":10}}
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["data","pagination"],
+                  "properties": {
+                    "data": {"type":"array","items":{"$ref":"#/components/schemas/Village"}},
+                    "pagination": {"$ref":"#/components/schemas/Pagination"}
+                  }
+                }
+              }
+            }
+          },
+          "400": {"$ref":"#/components/responses/InvalidRequest"},
+          "500": {"$ref":"#/components/responses/Internal"}
+        }
+      },
+      "post": {
+        "tags": ["Villages"],
+        "summary": "Submit a village for review",
+        "operationId": "submitVillage",
+        "description": "Creates a PENDING village. The governorate must exist. An unknown English name can be omitted or set to null.",
+        "security": [{"bearerAuth":[]}],
+        "x-roles": ["VIEWER","EDITOR","ADMIN"],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {"$ref":"#/components/schemas/VillageCreate"},
+              "example": {"arabicName":"بيتا","governorateId":1}
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["data","message"],
+                  "properties": {"data":{"$ref":"#/components/schemas/VillageSubmission"},"message":{"type":"string"}}
+                }
+              }
+            }
+          },
+          "400": {"$ref":"#/components/responses/InvalidRequest"},
+          "401": {"$ref":"#/components/responses/Unauthorized"},
+          "404": {"$ref":"#/components/responses/NotFound"},
+          "409": {"$ref":"#/components/responses/Conflict"},
+          "413": {"$ref":"#/components/responses/TooLarge"},
+          "500": {"$ref":"#/components/responses/Internal"}
+        }
+      }
+    },
+    "/api/v1/villages/mine": {
+      "get": {
+        "tags": ["Villages"],
+        "summary": "List the current user's submissions",
+        "operationId": "listMyVillages",
+        "security": [{"bearerAuth":[]}],
+        "x-roles": ["VIEWER","EDITOR","ADMIN"],
+        "parameters": [
+          {"name":"search","in":"query","schema":{"type":"string","maxLength":100}},
+          {"name":"governorateId","in":"query","schema":{"type":"integer","minimum":1,"maximum":2147483647}},
+          {
+            "name": "sortBy",
+            "in": "query",
+            "schema": {"default":"id","type":"string","enum":["id","arabicName","englishName","createdAt"]}
+          },
+          {"name":"sortOrder","in":"query","schema":{"default":"asc","type":"string","enum":["asc","desc"]}},
+          {"name":"page","in":"query","schema":{"type":"integer","minimum":1,"maximum":100000,"default":1}},
+          {"name":"limit","in":"query","schema":{"type":"integer","minimum":1,"maximum":100,"default":10}},
+          {"name":"status","in":"query","schema":{"type":"string","enum":["PENDING","APPROVED","REJECTED"]}}
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["data","pagination"],
+                  "properties": {
+                    "data": {"type":"array","items":{"$ref":"#/components/schemas/VillageSubmission"}},
+                    "pagination": {"$ref":"#/components/schemas/Pagination"}
+                  }
+                }
+              }
+            }
+          },
+          "400": {"$ref":"#/components/responses/InvalidRequest"},
+          "401": {"$ref":"#/components/responses/Unauthorized"},
+          "500": {"$ref":"#/components/responses/Internal"}
+        }
+      }
+    },
+    "/api/v1/villages/review-queue": {
+      "get": {
+        "tags": ["Villages"],
+        "summary": "List village submissions for moderation",
+        "operationId": "listVillageReviewQueue",
+        "security": [{"bearerAuth":[]}],
+        "x-roles": ["ADMIN"],
+        "parameters": [
+          {"name":"search","in":"query","schema":{"type":"string","maxLength":100}},
+          {"name":"governorateId","in":"query","schema":{"type":"integer","minimum":1,"maximum":2147483647}},
+          {
+            "name": "sortBy",
+            "in": "query",
+            "schema": {"default":"id","type":"string","enum":["id","arabicName","englishName","createdAt"]}
+          },
+          {"name":"sortOrder","in":"query","schema":{"default":"asc","type":"string","enum":["asc","desc"]}},
+          {"name":"page","in":"query","schema":{"type":"integer","minimum":1,"maximum":100000,"default":1}},
+          {"name":"limit","in":"query","schema":{"type":"integer","minimum":1,"maximum":100,"default":10}},
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {"default":"PENDING","type":"string","enum":["PENDING","APPROVED","REJECTED"]}
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["data","pagination"],
+                  "properties": {
+                    "data": {"type":"array","items":{"$ref":"#/components/schemas/VillageSubmission"}},
+                    "pagination": {"$ref":"#/components/schemas/Pagination"}
+                  }
+                }
+              }
+            }
+          },
+          "400": {"$ref":"#/components/responses/InvalidRequest"},
+          "401": {"$ref":"#/components/responses/Unauthorized"},
+          "403": {"$ref":"#/components/responses/Forbidden"},
+          "500": {"$ref":"#/components/responses/Internal"}
+        }
+      }
+    },
+    "/api/v1/villages/{id}": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {"type":"integer","minimum":1,"maximum":2147483647}
+        }
+      ],
+      "get": {
+        "tags": ["Villages"],
+        "summary": "Read an approved village",
+        "operationId": "getVillage",
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {"type":"object","required":["data"],"properties":{"data":{"$ref":"#/components/schemas/Village"}}}
+              }
+            }
+          },
+          "400": {"$ref":"#/components/responses/InvalidRequest"},
+          "404": {"$ref":"#/components/responses/NotFound"},
+          "500": {"$ref":"#/components/responses/Internal"}
+        }
+      },
+      "patch": {
+        "tags": ["Villages"],
+        "summary": "Update village fields",
+        "operationId": "updateVillage",
+        "description": "Omitted fields are unchanged. Set englishName to null to clear it. Moderation fields are controlled by the review endpoints.",
+        "security": [{"bearerAuth":[]}],
+        "x-roles": ["EDITOR","ADMIN"],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {"schema":{"$ref":"#/components/schemas/VillagePatch"},"example":{"englishName":null}}
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["data"],
+                  "properties": {"data":{"$ref":"#/components/schemas/VillageSubmission"}}
+                }
+              }
+            }
+          },
+          "400": {"$ref":"#/components/responses/InvalidRequest"},
+          "401": {"$ref":"#/components/responses/Unauthorized"},
+          "403": {"$ref":"#/components/responses/Forbidden"},
+          "404": {"$ref":"#/components/responses/NotFound"},
+          "409": {"$ref":"#/components/responses/Conflict"},
+          "413": {"$ref":"#/components/responses/TooLarge"},
+          "500": {"$ref":"#/components/responses/Internal"}
+        }
+      },
+      "delete": {
+        "tags": ["Villages"],
+        "summary": "Delete a village and its linked content",
+        "operationId": "deleteVillage",
+        "description": "Database relationships cascade to village subresources.",
+        "security": [{"bearerAuth":[]}],
+        "x-roles": ["ADMIN"],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/DeleteResult"}}}
+          },
+          "400": {"$ref":"#/components/responses/InvalidRequest"},
+          "401": {"$ref":"#/components/responses/Unauthorized"},
+          "403": {"$ref":"#/components/responses/Forbidden"},
+          "404": {"$ref":"#/components/responses/NotFound"},
+          "409": {"$ref":"#/components/responses/Conflict"},
+          "500": {"$ref":"#/components/responses/Internal"}
+        }
+      }
+    },
+    "/api/v1/villages/{id}/nearby": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {"type":"integer","minimum":1,"maximum":2147483647}
+        }
+      ],
+      "get": {
+        "tags": ["Villages"],
+        "summary": "Find nearby approved villages",
+        "operationId": "getNearbyVillages",
+        "description": "Ordered by distance from the origin in kilometers, excluding the origin.",
+        "parameters": [
+          {"name":"radiusKm","in":"query","schema":{"type":"number","minimum":0.1,"maximum":100,"default":10}},
+          {"name":"limit","in":"query","schema":{"type":"integer","minimum":1,"maximum":50,"default":10}}
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/NearbyResult"}}}
+          },
+          "400": {"$ref":"#/components/responses/InvalidRequest"},
+          "404": {"$ref":"#/components/responses/NotFound"},
+          "422": {
+            "description": "The origin has no coordinates.",
+            "content": {
+              "application/json": {
+                "schema": {"$ref":"#/components/schemas/Error"},
+                "example": {
+                  "error": {
+                    "code": "COORDINATES_MISSING",
+                    "message": "This village has no coordinates, so nearby villages cannot be calculated"
+                  }
+                }
+              }
+            }
+          },
+          "500": {"$ref":"#/components/responses/Internal"}
+        }
+      }
+    },
+    "/api/v1/villages/{id}/approve": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {"type":"integer","minimum":1,"maximum":2147483647}
+        }
+      ],
+      "patch": {
+        "tags": ["Villages"],
+        "summary": "Approve a pending village",
+        "operationId": "approveVillage",
+        "description": "Makes the village available on public routes.",
+        "security": [{"bearerAuth":[]}],
+        "x-roles": ["ADMIN"],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["data","message"],
+                  "properties": {"data":{"$ref":"#/components/schemas/VillageSubmission"},"message":{"type":"string"}}
+                }
+              }
+            },
+            "headers": {"Location":{"description":"Canonical path to the approved village.","schema":{"type":"string"}}}
+          },
+          "400": {"$ref":"#/components/responses/InvalidRequest"},
+          "401": {"$ref":"#/components/responses/Unauthorized"},
+          "403": {"$ref":"#/components/responses/Forbidden"},
+          "404": {"$ref":"#/components/responses/NotFound"},
+          "409": {
+            "description": "The submission is no longer pending.",
+            "content": {
+              "application/json": {
+                "schema": {"$ref":"#/components/schemas/Error"},
+                "example": {"error":{"code":"ALREADY_REVIEWED","message":"Only pending villages can be approved or rejected"}}
+              }
+            }
+          },
+          "500": {"$ref":"#/components/responses/Internal"}
+        }
+      }
+    },
+    "/api/v1/villages/{id}/reject": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {"type":"integer","minimum":1,"maximum":2147483647}
+        }
+      ],
+      "patch": {
+        "tags": ["Villages"],
+        "summary": "Reject a pending village",
+        "operationId": "rejectVillage",
+        "description": "Records the reason and keeps the village out of public routes.",
+        "security": [{"bearerAuth":[]}],
+        "x-roles": ["ADMIN"],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {"$ref":"#/components/schemas/RejectRequest"},
+              "example": {"reason":"The submitted source does not verify the claim."}
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["data","message"],
+                  "properties": {"data":{"$ref":"#/components/schemas/VillageSubmission"},"message":{"type":"string"}}
+                }
+              }
+            }
+          },
+          "400": {"$ref":"#/components/responses/InvalidRequest"},
+          "401": {"$ref":"#/components/responses/Unauthorized"},
+          "403": {"$ref":"#/components/responses/Forbidden"},
+          "404": {"$ref":"#/components/responses/NotFound"},
+          "409": {
+            "description": "The submission is no longer pending.",
+            "content": {
+              "application/json": {
+                "schema": {"$ref":"#/components/schemas/Error"},
+                "example": {"error":{"code":"ALREADY_REVIEWED","message":"Only pending villages can be approved or rejected"}}
+              }
+            }
+          },
+          "413": {"$ref":"#/components/responses/TooLarge"},
+          "500": {"$ref":"#/components/responses/Internal"}
+        }
+      }
+    },
+    "/api/v1/villages/{villageId}/population": {
+      "parameters": [
+        {
+          "name": "villageId",
+          "in": "path",
+          "required": true,
+          "schema": {"type":"integer","minimum":1,"maximum":2147483647}
+        }
+      ],
+      "get": {
+        "tags": ["Population"],
+        "summary": "List population history",
+        "operationId": "listPopulationRecord",
+        "description": "The parent village must be approved. Ordered by year ascending.",
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["data"],
+                  "properties": {"data":{"type":"array","items":{"$ref":"#/components/schemas/PopulationRecord"}}}
+                }
+              }
+            }
+          },
+          "400": {"$ref":"#/components/responses/InvalidRequest"},
+          "404": {"$ref":"#/components/responses/NotFound"},
+          "500": {"$ref":"#/components/responses/Internal"}
+        }
+      },
+      "post": {
+        "tags": ["Population"],
+        "summary": "Create a population record",
+        "operationId": "createPopulationRecord",
+        "description": "The parent village must be approved. A source must be supplied.",
+        "security": [{"bearerAuth":[]}],
+        "x-roles": ["EDITOR","ADMIN"],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {"$ref":"#/components/schemas/PopulationRecordCreate"},
+              "example": {"population":1200,"year":2020,"sourceId":1}
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["data"],
+                  "properties": {"data":{"$ref":"#/components/schemas/PopulationRecord"}}
+                }
+              }
+            },
+            "headers": {"Location":{"description":"Path to the created record.","schema":{"type":"string"}}}
+          },
+          "400": {"$ref":"#/components/responses/InvalidRequest"},
+          "401": {"$ref":"#/components/responses/Unauthorized"},
+          "403": {"$ref":"#/components/responses/Forbidden"},
+          "404": {"$ref":"#/components/responses/NotFound"},
+          "409": {
+            "description": "This village and year already have a population figure, or a related record changed.",
+            "content": {
+              "application/json": {
+                "schema": {"$ref":"#/components/schemas/Error"},
+                "example": {
+                  "error": {"code":"DUPLICATE_RECORD","message":"A population record already exists for this village and year"}
+                }
+              }
+            }
+          },
+          "413": {"$ref":"#/components/responses/TooLarge"},
+          "500": {"$ref":"#/components/responses/Internal"}
+        }
+      }
+    },
+    "/api/v1/villages/{villageId}/population/{recordId}": {
+      "parameters": [
+        {
+          "name": "villageId",
+          "in": "path",
+          "required": true,
+          "schema": {"type":"integer","minimum":1,"maximum":2147483647}
+        },
+        {
+          "name": "recordId",
+          "in": "path",
+          "required": true,
+          "schema": {"type":"integer","minimum":1,"maximum":2147483647}
+        }
+      ],
+      "get": {
+        "tags": ["Population"],
+        "summary": "Read a population record",
+        "operationId": "getPopulationRecord",
+        "description": "The parent village must be approved.",
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["data"],
+                  "properties": {"data":{"$ref":"#/components/schemas/PopulationRecord"}}
+                }
+              }
+            }
+          },
+          "400": {"$ref":"#/components/responses/InvalidRequest"},
+          "404": {"$ref":"#/components/responses/NotFound"},
+          "500": {"$ref":"#/components/responses/Internal"}
+        }
+      },
+      "patch": {
+        "tags": ["Population"],
+        "summary": "Update a population record",
+        "operationId": "updatePopulationRecord",
+        "description": "The parent village must be approved.",
+        "security": [{"bearerAuth":[]}],
+        "x-roles": ["EDITOR","ADMIN"],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {"schema":{"$ref":"#/components/schemas/PopulationRecordPatch"},"example":{"population":1250}}
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["data"],
+                  "properties": {"data":{"$ref":"#/components/schemas/PopulationRecord"}}
+                }
+              }
+            }
+          },
+          "400": {"$ref":"#/components/responses/InvalidRequest"},
+          "401": {"$ref":"#/components/responses/Unauthorized"},
+          "403": {"$ref":"#/components/responses/Forbidden"},
+          "404": {"$ref":"#/components/responses/NotFound"},
+          "409": {
+            "description": "This village and year already have a population figure, or a related record changed.",
+            "content": {
+              "application/json": {
+                "schema": {"$ref":"#/components/schemas/Error"},
+                "example": {
+                  "error": {"code":"DUPLICATE_RECORD","message":"A population record already exists for this village and year"}
+                }
+              }
+            }
+          },
+          "413": {"$ref":"#/components/responses/TooLarge"},
+          "500": {"$ref":"#/components/responses/Internal"}
+        }
+      },
+      "delete": {
+        "tags": ["Population"],
+        "summary": "Delete a population record",
+        "operationId": "deletePopulationRecord",
+        "description": "The parent village must be approved.",
+        "security": [{"bearerAuth":[]}],
+        "x-roles": ["ADMIN"],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/DeleteResult"}}}
+          },
+          "400": {"$ref":"#/components/responses/InvalidRequest"},
+          "401": {"$ref":"#/components/responses/Unauthorized"},
+          "403": {"$ref":"#/components/responses/Forbidden"},
+          "404": {"$ref":"#/components/responses/NotFound"},
+          "409": {"$ref":"#/components/responses/Conflict"},
+          "500": {"$ref":"#/components/responses/Internal"}
+        }
+      }
+    },
+    "/api/v1/villages/{villageId}/agriculture": {
+      "parameters": [
+        {
+          "name": "villageId",
+          "in": "path",
+          "required": true,
+          "schema": {"type":"integer","minimum":1,"maximum":2147483647}
+        }
+      ],
+      "get": {
+        "tags": ["Agriculture"],
+        "summary": "List agricultural products",
+        "operationId": "listAgriculturalProduct",
+        "description": "The parent village must be approved. Ordered by name, then ID.",
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["data"],
+                  "properties": {"data":{"type":"array","items":{"$ref":"#/components/schemas/AgriculturalProduct"}}}
+                }
+              }
+            }
+          },
+          "400": {"$ref":"#/components/responses/InvalidRequest"},
+          "404": {"$ref":"#/components/responses/NotFound"},
+          "500": {"$ref":"#/components/responses/Internal"}
+        }
+      },
+      "post": {
+        "tags": ["Agriculture"],
+        "summary": "Create a agricultural product",
+        "operationId": "createAgriculturalProduct",
+        "description": "The parent village must be approved.",
+        "security": [{"bearerAuth":[]}],
+        "x-roles": ["EDITOR","ADMIN"],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {"schema":{"$ref":"#/components/schemas/AgriculturalProductCreate"},"example":{"name":"Olives"}}
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["data"],
+                  "properties": {"data":{"$ref":"#/components/schemas/AgriculturalProduct"}}
+                }
+              }
+            },
+            "headers": {"Location":{"description":"Path to the created record.","schema":{"type":"string"}}}
+          },
+          "400": {"$ref":"#/components/responses/InvalidRequest"},
+          "401": {"$ref":"#/components/responses/Unauthorized"},
+          "403": {"$ref":"#/components/responses/Forbidden"},
+          "404": {"$ref":"#/components/responses/NotFound"},
+          "409": {"$ref":"#/components/responses/Conflict"},
+          "413": {"$ref":"#/components/responses/TooLarge"},
+          "500": {"$ref":"#/components/responses/Internal"}
+        }
+      }
+    },
+    "/api/v1/villages/{villageId}/agriculture/{productId}": {
+      "parameters": [
+        {
+          "name": "villageId",
+          "in": "path",
+          "required": true,
+          "schema": {"type":"integer","minimum":1,"maximum":2147483647}
+        },
+        {
+          "name": "productId",
+          "in": "path",
+          "required": true,
+          "schema": {"type":"integer","minimum":1,"maximum":2147483647}
+        }
+      ],
+      "get": {
+        "tags": ["Agriculture"],
+        "summary": "Read a agricultural product",
+        "operationId": "getAgriculturalProduct",
+        "description": "The parent village must be approved.",
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["data"],
+                  "properties": {"data":{"$ref":"#/components/schemas/AgriculturalProduct"}}
+                }
+              }
+            }
+          },
+          "400": {"$ref":"#/components/responses/InvalidRequest"},
+          "404": {"$ref":"#/components/responses/NotFound"},
+          "500": {"$ref":"#/components/responses/Internal"}
+        }
+      },
+      "patch": {
+        "tags": ["Agriculture"],
+        "summary": "Update a agricultural product",
+        "operationId": "updateAgriculturalProduct",
+        "description": "The parent village must be approved.",
+        "security": [{"bearerAuth":[]}],
+        "x-roles": ["EDITOR","ADMIN"],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {"$ref":"#/components/schemas/AgriculturalProductPatch"},
+              "example": {"description":"Harvested in autumn."}
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["data"],
+                  "properties": {"data":{"$ref":"#/components/schemas/AgriculturalProduct"}}
+                }
+              }
+            }
+          },
+          "400": {"$ref":"#/components/responses/InvalidRequest"},
+          "401": {"$ref":"#/components/responses/Unauthorized"},
+          "403": {"$ref":"#/components/responses/Forbidden"},
+          "404": {"$ref":"#/components/responses/NotFound"},
+          "409": {"$ref":"#/components/responses/Conflict"},
+          "413": {"$ref":"#/components/responses/TooLarge"},
+          "500": {"$ref":"#/components/responses/Internal"}
+        }
+      },
+      "delete": {
+        "tags": ["Agriculture"],
+        "summary": "Delete a agricultural product",
+        "operationId": "deleteAgriculturalProduct",
+        "description": "The parent village must be approved.",
+        "security": [{"bearerAuth":[]}],
+        "x-roles": ["ADMIN"],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/DeleteResult"}}}
+          },
+          "400": {"$ref":"#/components/responses/InvalidRequest"},
+          "401": {"$ref":"#/components/responses/Unauthorized"},
+          "403": {"$ref":"#/components/responses/Forbidden"},
+          "404": {"$ref":"#/components/responses/NotFound"},
+          "409": {"$ref":"#/components/responses/Conflict"},
+          "500": {"$ref":"#/components/responses/Internal"}
+        }
+      }
+    },
+    "/api/v1/villages/{villageId}/economy": {
+      "parameters": [
+        {
+          "name": "villageId",
+          "in": "path",
+          "required": true,
+          "schema": {"type":"integer","minimum":1,"maximum":2147483647}
+        }
+      ],
+      "get": {
+        "tags": ["Economy"],
+        "summary": "List economic activities",
+        "operationId": "listEconomicActivity",
+        "description": "The parent village must be approved. Ordered by name, then ID.",
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["data"],
+                  "properties": {"data":{"type":"array","items":{"$ref":"#/components/schemas/EconomicActivity"}}}
+                }
+              }
+            }
+          },
+          "400": {"$ref":"#/components/responses/InvalidRequest"},
+          "404": {"$ref":"#/components/responses/NotFound"},
+          "500": {"$ref":"#/components/responses/Internal"}
+        }
+      },
+      "post": {
+        "tags": ["Economy"],
+        "summary": "Create an economic activity",
+        "operationId": "createEconomicActivity",
+        "description": "The parent village must be approved.",
+        "security": [{"bearerAuth":[]}],
+        "x-roles": ["EDITOR","ADMIN"],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {"$ref":"#/components/schemas/EconomicActivityCreate"},
+              "example": {"name":"Olive oil production","category":"Food production"}
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["data"],
+                  "properties": {"data":{"$ref":"#/components/schemas/EconomicActivity"}}
+                }
+              }
+            },
+            "headers": {"Location":{"description":"Path to the created record.","schema":{"type":"string"}}}
+          },
+          "400": {"$ref":"#/components/responses/InvalidRequest"},
+          "401": {"$ref":"#/components/responses/Unauthorized"},
+          "403": {"$ref":"#/components/responses/Forbidden"},
+          "404": {"$ref":"#/components/responses/NotFound"},
+          "409": {"$ref":"#/components/responses/Conflict"},
+          "413": {"$ref":"#/components/responses/TooLarge"},
+          "500": {"$ref":"#/components/responses/Internal"}
+        }
+      }
+    },
+    "/api/v1/villages/{villageId}/economy/{activityId}": {
+      "parameters": [
+        {
+          "name": "villageId",
+          "in": "path",
+          "required": true,
+          "schema": {"type":"integer","minimum":1,"maximum":2147483647}
+        },
+        {
+          "name": "activityId",
+          "in": "path",
+          "required": true,
+          "schema": {"type":"integer","minimum":1,"maximum":2147483647}
+        }
+      ],
+      "get": {
+        "tags": ["Economy"],
+        "summary": "Read an economic activity",
+        "operationId": "getEconomicActivity",
+        "description": "The parent village must be approved.",
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["data"],
+                  "properties": {"data":{"$ref":"#/components/schemas/EconomicActivity"}}
+                }
+              }
+            }
+          },
+          "400": {"$ref":"#/components/responses/InvalidRequest"},
+          "404": {"$ref":"#/components/responses/NotFound"},
+          "500": {"$ref":"#/components/responses/Internal"}
+        }
+      },
+      "patch": {
+        "tags": ["Economy"],
+        "summary": "Update an economic activity",
+        "operationId": "updateEconomicActivity",
+        "description": "The parent village must be approved.",
+        "security": [{"bearerAuth":[]}],
+        "x-roles": ["EDITOR","ADMIN"],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {"schema":{"$ref":"#/components/schemas/EconomicActivityPatch"},"example":{"category":"Agriculture"}}
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["data"],
+                  "properties": {"data":{"$ref":"#/components/schemas/EconomicActivity"}}
+                }
+              }
+            }
+          },
+          "400": {"$ref":"#/components/responses/InvalidRequest"},
+          "401": {"$ref":"#/components/responses/Unauthorized"},
+          "403": {"$ref":"#/components/responses/Forbidden"},
+          "404": {"$ref":"#/components/responses/NotFound"},
+          "409": {"$ref":"#/components/responses/Conflict"},
+          "413": {"$ref":"#/components/responses/TooLarge"},
+          "500": {"$ref":"#/components/responses/Internal"}
+        }
+      },
+      "delete": {
+        "tags": ["Economy"],
+        "summary": "Delete an economic activity",
+        "operationId": "deleteEconomicActivity",
+        "description": "The parent village must be approved.",
+        "security": [{"bearerAuth":[]}],
+        "x-roles": ["ADMIN"],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/DeleteResult"}}}
+          },
+          "400": {"$ref":"#/components/responses/InvalidRequest"},
+          "401": {"$ref":"#/components/responses/Unauthorized"},
+          "403": {"$ref":"#/components/responses/Forbidden"},
+          "404": {"$ref":"#/components/responses/NotFound"},
+          "409": {"$ref":"#/components/responses/Conflict"},
+          "500": {"$ref":"#/components/responses/Internal"}
+        }
+      }
+    },
+    "/api/v1/villages/{villageId}/alternative-names": {
+      "parameters": [
+        {
+          "name": "villageId",
+          "in": "path",
+          "required": true,
+          "schema": {"type":"integer","minimum":1,"maximum":2147483647}
+        }
+      ],
+      "get": {
+        "tags": ["Alternative names"],
+        "summary": "List alternative names",
+        "operationId": "listAlternativeVillageName",
+        "description": "The parent village must be approved.",
+        "parameters": [
+          {"name":"search","in":"query","schema":{"type":"string","minLength":1,"maxLength":200}},
+          {"name":"language","in":"query","schema":{"type":"string","minLength":1,"maxLength":50}},
+          {"name":"nameType","in":"query","schema":{"type":"string","minLength":1,"maxLength":50}},
+          {
+            "name": "sortBy",
+            "in": "query",
+            "schema": {"default":"name","type":"string","enum":["id","name","createdAt"]}
+          },
+          {"name":"sortOrder","in":"query","schema":{"default":"asc","type":"string","enum":["asc","desc"]}},
+          {"name":"page","in":"query","schema":{"type":"integer","minimum":1,"maximum":100000,"default":1}},
+          {"name":"limit","in":"query","schema":{"type":"integer","minimum":1,"maximum":100,"default":10}}
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["data","pagination"],
+                  "properties": {
+                    "data": {"type":"array","items":{"$ref":"#/components/schemas/AlternativeVillageName"}},
+                    "pagination": {"$ref":"#/components/schemas/Pagination"}
+                  }
+                }
+              }
+            }
+          },
+          "400": {"$ref":"#/components/responses/InvalidRequest"},
+          "404": {"$ref":"#/components/responses/NotFound"},
+          "500": {"$ref":"#/components/responses/Internal"}
+        }
+      },
+      "post": {
+        "tags": ["Alternative names"],
+        "summary": "Create an alternative name",
+        "operationId": "createAlternativeVillageName",
+        "description": "The parent village must be approved.",
+        "security": [{"bearerAuth":[]}],
+        "x-roles": ["EDITOR","ADMIN"],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {"$ref":"#/components/schemas/AlternativeVillageNameCreate"},
+              "example": {"name":"Bayta","language":"en","nameType":"transliteration"}
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["data"],
+                  "properties": {"data":{"$ref":"#/components/schemas/AlternativeVillageName"}}
+                }
+              }
+            },
+            "headers": {"Location":{"description":"Path to the created record.","schema":{"type":"string"}}}
+          },
+          "400": {"$ref":"#/components/responses/InvalidRequest"},
+          "401": {"$ref":"#/components/responses/Unauthorized"},
+          "403": {"$ref":"#/components/responses/Forbidden"},
+          "404": {"$ref":"#/components/responses/NotFound"},
+          "409": {"$ref":"#/components/responses/Conflict"},
+          "413": {"$ref":"#/components/responses/TooLarge"},
+          "500": {"$ref":"#/components/responses/Internal"}
+        }
+      }
+    },
+    "/api/v1/villages/{villageId}/alternative-names/{nameId}": {
+      "parameters": [
+        {
+          "name": "villageId",
+          "in": "path",
+          "required": true,
+          "schema": {"type":"integer","minimum":1,"maximum":2147483647}
+        },
+        {
+          "name": "nameId",
+          "in": "path",
+          "required": true,
+          "schema": {"type":"integer","minimum":1,"maximum":2147483647}
+        }
+      ],
+      "get": {
+        "tags": ["Alternative names"],
+        "summary": "Read an alternative name",
+        "operationId": "getAlternativeVillageName",
+        "description": "The parent village must be approved.",
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["data"],
+                  "properties": {"data":{"$ref":"#/components/schemas/AlternativeVillageName"}}
+                }
+              }
+            }
+          },
+          "400": {"$ref":"#/components/responses/InvalidRequest"},
+          "404": {"$ref":"#/components/responses/NotFound"},
+          "500": {"$ref":"#/components/responses/Internal"}
+        }
+      },
+      "patch": {
+        "tags": ["Alternative names"],
+        "summary": "Update an alternative name",
+        "operationId": "updateAlternativeVillageName",
+        "description": "The parent village must be approved.",
+        "security": [{"bearerAuth":[]}],
+        "x-roles": ["EDITOR","ADMIN"],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {"$ref":"#/components/schemas/AlternativeVillageNamePatch"},
+              "example": {"nameType":"historical"}
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["data"],
+                  "properties": {"data":{"$ref":"#/components/schemas/AlternativeVillageName"}}
+                }
+              }
+            }
+          },
+          "400": {"$ref":"#/components/responses/InvalidRequest"},
+          "401": {"$ref":"#/components/responses/Unauthorized"},
+          "403": {"$ref":"#/components/responses/Forbidden"},
+          "404": {"$ref":"#/components/responses/NotFound"},
+          "409": {"$ref":"#/components/responses/Conflict"},
+          "413": {"$ref":"#/components/responses/TooLarge"},
+          "500": {"$ref":"#/components/responses/Internal"}
+        }
+      },
+      "delete": {
+        "tags": ["Alternative names"],
+        "summary": "Delete an alternative name",
+        "operationId": "deleteAlternativeVillageName",
+        "description": "The parent village must be approved.",
+        "security": [{"bearerAuth":[]}],
+        "x-roles": ["ADMIN"],
+        "responses": {
+          "204": {"description":"Deleted. No response body."},
+          "400": {"$ref":"#/components/responses/InvalidRequest"},
+          "401": {"$ref":"#/components/responses/Unauthorized"},
+          "403": {"$ref":"#/components/responses/Forbidden"},
+          "404": {"$ref":"#/components/responses/NotFound"},
+          "409": {"$ref":"#/components/responses/Conflict"},
+          "500": {"$ref":"#/components/responses/Internal"}
+        }
+      }
+    },
+    "/api/v1/villages/{villageId}/historical-events": {
+      "parameters": [
+        {
+          "name": "villageId",
+          "in": "path",
+          "required": true,
+          "schema": {"type":"integer","minimum":1,"maximum":2147483647}
+        }
+      ],
+      "get": {
+        "tags": ["Historical events"],
+        "summary": "List historical events",
+        "operationId": "listHistoricalEvent",
+        "description": "The parent village must be approved.",
+        "parameters": [
+          {"name":"search","in":"query","schema":{"type":"string","minLength":1,"maxLength":200}},
+          {"name":"eventYear","in":"query","schema":{"type":"integer","minimum":1,"maximum":9999}},
+          {
+            "name": "sortBy",
+            "in": "query",
+            "schema": {"default":"eventYear","type":"string","enum":["id","title","eventYear","eventDate"]}
+          },
+          {"name":"sortOrder","in":"query","schema":{"default":"asc","type":"string","enum":["asc","desc"]}},
+          {"name":"page","in":"query","schema":{"type":"integer","minimum":1,"maximum":100000,"default":1}},
+          {"name":"limit","in":"query","schema":{"type":"integer","minimum":1,"maximum":100,"default":10}}
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["data","pagination"],
+                  "properties": {
+                    "data": {"type":"array","items":{"$ref":"#/components/schemas/HistoricalEvent"}},
+                    "pagination": {"$ref":"#/components/schemas/Pagination"}
+                  }
+                }
+              }
+            }
+          },
+          "400": {"$ref":"#/components/responses/InvalidRequest"},
+          "404": {"$ref":"#/components/responses/NotFound"},
+          "500": {"$ref":"#/components/responses/Internal"}
+        }
+      },
+      "post": {
+        "tags": ["Historical events"],
+        "summary": "Create a historical event",
+        "operationId": "createHistoricalEvent",
+        "description": "The parent village must be approved.",
+        "security": [{"bearerAuth":[]}],
+        "x-roles": ["EDITOR","ADMIN"],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {"$ref":"#/components/schemas/HistoricalEventCreate"},
+              "example": {"title":"School opens","description":"A school opened.","eventDate":"1980-04-05"}
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["data"],
+                  "properties": {"data":{"$ref":"#/components/schemas/HistoricalEvent"}}
+                }
+              }
+            },
+            "headers": {"Location":{"description":"Path to the created record.","schema":{"type":"string"}}}
+          },
+          "400": {"$ref":"#/components/responses/InvalidRequest"},
+          "401": {"$ref":"#/components/responses/Unauthorized"},
+          "403": {"$ref":"#/components/responses/Forbidden"},
+          "404": {"$ref":"#/components/responses/NotFound"},
+          "409": {"$ref":"#/components/responses/Conflict"},
+          "413": {"$ref":"#/components/responses/TooLarge"},
+          "500": {"$ref":"#/components/responses/Internal"}
+        }
+      }
+    },
+    "/api/v1/villages/{villageId}/historical-events/{eventId}": {
+      "parameters": [
+        {
+          "name": "villageId",
+          "in": "path",
+          "required": true,
+          "schema": {"type":"integer","minimum":1,"maximum":2147483647}
+        },
+        {
+          "name": "eventId",
+          "in": "path",
+          "required": true,
+          "schema": {"type":"integer","minimum":1,"maximum":2147483647}
+        }
+      ],
+      "get": {
+        "tags": ["Historical events"],
+        "summary": "Read a historical event",
+        "operationId": "getHistoricalEvent",
+        "description": "The parent village must be approved.",
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["data"],
+                  "properties": {"data":{"$ref":"#/components/schemas/HistoricalEvent"}}
+                }
+              }
+            }
+          },
+          "400": {"$ref":"#/components/responses/InvalidRequest"},
+          "404": {"$ref":"#/components/responses/NotFound"},
+          "500": {"$ref":"#/components/responses/Internal"}
+        }
+      },
+      "patch": {
+        "tags": ["Historical events"],
+        "summary": "Update a historical event",
+        "operationId": "updateHistoricalEvent",
+        "description": "The parent village must be approved.",
+        "security": [{"bearerAuth":[]}],
+        "x-roles": ["EDITOR","ADMIN"],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {"schema":{"$ref":"#/components/schemas/HistoricalEventPatch"},"example":{"eventYear":1980}}
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["data"],
+                  "properties": {"data":{"$ref":"#/components/schemas/HistoricalEvent"}}
+                }
+              }
+            }
+          },
+          "400": {"$ref":"#/components/responses/InvalidRequest"},
+          "401": {"$ref":"#/components/responses/Unauthorized"},
+          "403": {"$ref":"#/components/responses/Forbidden"},
+          "404": {"$ref":"#/components/responses/NotFound"},
+          "409": {"$ref":"#/components/responses/Conflict"},
+          "413": {"$ref":"#/components/responses/TooLarge"},
+          "500": {"$ref":"#/components/responses/Internal"}
+        }
+      },
+      "delete": {
+        "tags": ["Historical events"],
+        "summary": "Delete a historical event",
+        "operationId": "deleteHistoricalEvent",
+        "description": "The parent village must be approved.",
+        "security": [{"bearerAuth":[]}],
+        "x-roles": ["ADMIN"],
+        "responses": {
+          "204": {"description":"Deleted. No response body."},
+          "400": {"$ref":"#/components/responses/InvalidRequest"},
+          "401": {"$ref":"#/components/responses/Unauthorized"},
+          "403": {"$ref":"#/components/responses/Forbidden"},
+          "404": {"$ref":"#/components/responses/NotFound"},
+          "409": {"$ref":"#/components/responses/Conflict"},
+          "500": {"$ref":"#/components/responses/Internal"}
+        }
+      }
+    },
+    "/api/v1/villages/{villageId}/heritage": {
+      "parameters": [
+        {
+          "name": "villageId",
+          "in": "path",
+          "required": true,
+          "schema": {"type":"integer","minimum":1,"maximum":2147483647}
+        }
+      ],
+      "get": {
+        "tags": ["Heritage"],
+        "summary": "List heritage items",
+        "operationId": "listHeritageItem",
+        "description": "The parent village must be approved.",
+        "parameters": [
+          {"name":"search","in":"query","schema":{"type":"string","minLength":1,"maxLength":200}},
+          {"name":"category","in":"query","schema":{"type":"string","minLength":1,"maxLength":100}},
+          {
+            "name": "sortBy",
+            "in": "query",
+            "schema": {"default":"name","type":"string","enum":["id","name","createdAt"]}
+          },
+          {"name":"sortOrder","in":"query","schema":{"default":"asc","type":"string","enum":["asc","desc"]}},
+          {"name":"page","in":"query","schema":{"type":"integer","minimum":1,"maximum":100000,"default":1}},
+          {"name":"limit","in":"query","schema":{"type":"integer","minimum":1,"maximum":100,"default":10}}
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["data","pagination"],
+                  "properties": {
+                    "data": {"type":"array","items":{"$ref":"#/components/schemas/HeritageItem"}},
+                    "pagination": {"$ref":"#/components/schemas/Pagination"}
+                  }
+                }
+              }
+            }
+          },
+          "400": {"$ref":"#/components/responses/InvalidRequest"},
+          "404": {"$ref":"#/components/responses/NotFound"},
+          "500": {"$ref":"#/components/responses/Internal"}
+        }
+      },
+      "post": {
+        "tags": ["Heritage"],
+        "summary": "Create a heritage item",
+        "operationId": "createHeritageItem",
+        "description": "The parent village must be approved.",
+        "security": [{"bearerAuth":[]}],
+        "x-roles": ["EDITOR","ADMIN"],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {"$ref":"#/components/schemas/HeritageItemCreate"},
+              "example": {"name":"Traditional embroidery","category":"Textiles"}
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["data"],
+                  "properties": {"data":{"$ref":"#/components/schemas/HeritageItem"}}
+                }
+              }
+            },
+            "headers": {"Location":{"description":"Path to the created record.","schema":{"type":"string"}}}
+          },
+          "400": {"$ref":"#/components/responses/InvalidRequest"},
+          "401": {"$ref":"#/components/responses/Unauthorized"},
+          "403": {"$ref":"#/components/responses/Forbidden"},
+          "404": {"$ref":"#/components/responses/NotFound"},
+          "409": {"$ref":"#/components/responses/Conflict"},
+          "413": {"$ref":"#/components/responses/TooLarge"},
+          "500": {"$ref":"#/components/responses/Internal"}
+        }
+      }
+    },
+    "/api/v1/villages/{villageId}/heritage/{itemId}": {
+      "parameters": [
+        {
+          "name": "villageId",
+          "in": "path",
+          "required": true,
+          "schema": {"type":"integer","minimum":1,"maximum":2147483647}
+        },
+        {
+          "name": "itemId",
+          "in": "path",
+          "required": true,
+          "schema": {"type":"integer","minimum":1,"maximum":2147483647}
+        }
+      ],
+      "get": {
+        "tags": ["Heritage"],
+        "summary": "Read a heritage item",
+        "operationId": "getHeritageItem",
+        "description": "The parent village must be approved.",
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["data"],
+                  "properties": {"data":{"$ref":"#/components/schemas/HeritageItem"}}
+                }
+              }
+            }
+          },
+          "400": {"$ref":"#/components/responses/InvalidRequest"},
+          "404": {"$ref":"#/components/responses/NotFound"},
+          "500": {"$ref":"#/components/responses/Internal"}
+        }
+      },
+      "patch": {
+        "tags": ["Heritage"],
+        "summary": "Update a heritage item",
+        "operationId": "updateHeritageItem",
+        "description": "The parent village must be approved.",
+        "security": [{"bearerAuth":[]}],
+        "x-roles": ["EDITOR","ADMIN"],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {"schema":{"$ref":"#/components/schemas/HeritageItemPatch"},"example":{"category":"Craft"}}
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["data"],
+                  "properties": {"data":{"$ref":"#/components/schemas/HeritageItem"}}
+                }
+              }
+            }
+          },
+          "400": {"$ref":"#/components/responses/InvalidRequest"},
+          "401": {"$ref":"#/components/responses/Unauthorized"},
+          "403": {"$ref":"#/components/responses/Forbidden"},
+          "404": {"$ref":"#/components/responses/NotFound"},
+          "409": {"$ref":"#/components/responses/Conflict"},
+          "413": {"$ref":"#/components/responses/TooLarge"},
+          "500": {"$ref":"#/components/responses/Internal"}
+        }
+      },
+      "delete": {
+        "tags": ["Heritage"],
+        "summary": "Delete a heritage item",
+        "operationId": "deleteHeritageItem",
+        "description": "The parent village must be approved.",
+        "security": [{"bearerAuth":[]}],
+        "x-roles": ["ADMIN"],
+        "responses": {
+          "204": {"description":"Deleted. No response body."},
+          "400": {"$ref":"#/components/responses/InvalidRequest"},
+          "401": {"$ref":"#/components/responses/Unauthorized"},
+          "403": {"$ref":"#/components/responses/Forbidden"},
+          "404": {"$ref":"#/components/responses/NotFound"},
+          "409": {"$ref":"#/components/responses/Conflict"},
+          "500": {"$ref":"#/components/responses/Internal"}
+        }
+      }
+    },
+    "/api/v1/villages/{villageId}/landmarks": {
+      "parameters": [
+        {
+          "name": "villageId",
+          "in": "path",
+          "required": true,
+          "schema": {"type":"integer","minimum":1,"maximum":2147483647}
+        }
+      ],
+      "get": {
+        "tags": ["Landmarks"],
+        "summary": "List landmarks",
+        "operationId": "listLandmark",
+        "description": "The parent village must be approved.",
+        "parameters": [
+          {"name":"search","in":"query","schema":{"type":"string","minLength":1,"maxLength":200}},
+          {"name":"type","in":"query","schema":{"type":"string","minLength":1,"maxLength":100}},
+          {
+            "name": "sortBy",
+            "in": "query",
+            "schema": {"default":"name","type":"string","enum":["id","name","createdAt"]}
+          },
+          {"name":"sortOrder","in":"query","schema":{"default":"asc","type":"string","enum":["asc","desc"]}},
+          {"name":"page","in":"query","schema":{"type":"integer","minimum":1,"maximum":100000,"default":1}},
+          {"name":"limit","in":"query","schema":{"type":"integer","minimum":1,"maximum":100,"default":10}}
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["data","pagination"],
+                  "properties": {
+                    "data": {"type":"array","items":{"$ref":"#/components/schemas/Landmark"}},
+                    "pagination": {"$ref":"#/components/schemas/Pagination"}
+                  }
+                }
+              }
+            }
+          },
+          "400": {"$ref":"#/components/responses/InvalidRequest"},
+          "404": {"$ref":"#/components/responses/NotFound"},
+          "500": {"$ref":"#/components/responses/Internal"}
+        }
+      },
+      "post": {
+        "tags": ["Landmarks"],
+        "summary": "Create a landmark",
+        "operationId": "createLandmark",
+        "description": "The parent village must be approved.",
+        "security": [{"bearerAuth":[]}],
+        "x-roles": ["EDITOR","ADMIN"],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {"$ref":"#/components/schemas/LandmarkCreate"},
+              "example": {"name":"Historic spring","type":"Spring","latitude":32.14,"longitude":35.28}
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {"type":"object","required":["data"],"properties":{"data":{"$ref":"#/components/schemas/Landmark"}}}
+              }
+            },
+            "headers": {"Location":{"description":"Path to the created record.","schema":{"type":"string"}}}
+          },
+          "400": {"$ref":"#/components/responses/InvalidRequest"},
+          "401": {"$ref":"#/components/responses/Unauthorized"},
+          "403": {"$ref":"#/components/responses/Forbidden"},
+          "404": {"$ref":"#/components/responses/NotFound"},
+          "409": {"$ref":"#/components/responses/Conflict"},
+          "413": {"$ref":"#/components/responses/TooLarge"},
+          "500": {"$ref":"#/components/responses/Internal"}
+        }
+      }
+    },
+    "/api/v1/villages/{villageId}/landmarks/{landmarkId}": {
+      "parameters": [
+        {
+          "name": "villageId",
+          "in": "path",
+          "required": true,
+          "schema": {"type":"integer","minimum":1,"maximum":2147483647}
+        },
+        {
+          "name": "landmarkId",
+          "in": "path",
+          "required": true,
+          "schema": {"type":"integer","minimum":1,"maximum":2147483647}
+        }
+      ],
+      "get": {
+        "tags": ["Landmarks"],
+        "summary": "Read a landmark",
+        "operationId": "getLandmark",
+        "description": "The parent village must be approved.",
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {"type":"object","required":["data"],"properties":{"data":{"$ref":"#/components/schemas/Landmark"}}}
+              }
+            }
+          },
+          "400": {"$ref":"#/components/responses/InvalidRequest"},
+          "404": {"$ref":"#/components/responses/NotFound"},
+          "500": {"$ref":"#/components/responses/Internal"}
+        }
+      },
+      "patch": {
+        "tags": ["Landmarks"],
+        "summary": "Update a landmark",
+        "operationId": "updateLandmark",
+        "description": "The parent village must be approved.",
+        "security": [{"bearerAuth":[]}],
+        "x-roles": ["EDITOR","ADMIN"],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {"$ref":"#/components/schemas/LandmarkPatch"},
+              "example": {"description":"A historic water source."}
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {"type":"object","required":["data"],"properties":{"data":{"$ref":"#/components/schemas/Landmark"}}}
+              }
+            }
+          },
+          "400": {"$ref":"#/components/responses/InvalidRequest"},
+          "401": {"$ref":"#/components/responses/Unauthorized"},
+          "403": {"$ref":"#/components/responses/Forbidden"},
+          "404": {"$ref":"#/components/responses/NotFound"},
+          "409": {"$ref":"#/components/responses/Conflict"},
+          "413": {"$ref":"#/components/responses/TooLarge"},
+          "500": {"$ref":"#/components/responses/Internal"}
+        }
+      },
+      "delete": {
+        "tags": ["Landmarks"],
+        "summary": "Delete a landmark",
+        "operationId": "deleteLandmark",
+        "description": "The parent village must be approved.",
+        "security": [{"bearerAuth":[]}],
+        "x-roles": ["ADMIN"],
+        "responses": {
+          "204": {"description":"Deleted. No response body."},
+          "400": {"$ref":"#/components/responses/InvalidRequest"},
+          "401": {"$ref":"#/components/responses/Unauthorized"},
+          "403": {"$ref":"#/components/responses/Forbidden"},
+          "404": {"$ref":"#/components/responses/NotFound"},
+          "409": {"$ref":"#/components/responses/Conflict"},
+          "500": {"$ref":"#/components/responses/Internal"}
+        }
+      }
+    },
+    "/api/v1/villages/{villageId}/facilities": {
+      "parameters": [
+        {
+          "name": "villageId",
+          "in": "path",
+          "required": true,
+          "schema": {"type":"integer","minimum":1,"maximum":2147483647}
+        }
+      ],
+      "get": {
+        "tags": ["Facilities"],
+        "summary": "List public facilities",
+        "operationId": "listPublicFacility",
+        "description": "The parent village must be approved.",
+        "parameters": [
+          {"name":"search","in":"query","schema":{"type":"string","minLength":1,"maxLength":200}},
+          {"name":"type","in":"query","schema":{"type":"string","minLength":1,"maxLength":100}},
+          {
+            "name": "sortBy",
+            "in": "query",
+            "schema": {"default":"name","type":"string","enum":["id","name","type","createdAt"]}
+          },
+          {"name":"sortOrder","in":"query","schema":{"default":"asc","type":"string","enum":["asc","desc"]}},
+          {"name":"page","in":"query","schema":{"type":"integer","minimum":1,"maximum":100000,"default":1}},
+          {"name":"limit","in":"query","schema":{"type":"integer","minimum":1,"maximum":100,"default":10}}
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["data","pagination"],
+                  "properties": {
+                    "data": {"type":"array","items":{"$ref":"#/components/schemas/PublicFacility"}},
+                    "pagination": {"$ref":"#/components/schemas/Pagination"}
+                  }
+                }
+              }
+            }
+          },
+          "400": {"$ref":"#/components/responses/InvalidRequest"},
+          "404": {"$ref":"#/components/responses/NotFound"},
+          "500": {"$ref":"#/components/responses/Internal"}
+        }
+      },
+      "post": {
+        "tags": ["Facilities"],
+        "summary": "Create a public facility",
+        "operationId": "createPublicFacility",
+        "description": "The parent village must be approved.",
+        "security": [{"bearerAuth":[]}],
+        "x-roles": ["EDITOR","ADMIN"],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {"$ref":"#/components/schemas/PublicFacilityCreate"},
+              "example": {"name":"Village library","type":"Library"}
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["data"],
+                  "properties": {"data":{"$ref":"#/components/schemas/PublicFacility"}}
+                }
+              }
+            },
+            "headers": {"Location":{"description":"Path to the created record.","schema":{"type":"string"}}}
+          },
+          "400": {"$ref":"#/components/responses/InvalidRequest"},
+          "401": {"$ref":"#/components/responses/Unauthorized"},
+          "403": {"$ref":"#/components/responses/Forbidden"},
+          "404": {"$ref":"#/components/responses/NotFound"},
+          "409": {"$ref":"#/components/responses/Conflict"},
+          "413": {"$ref":"#/components/responses/TooLarge"},
+          "500": {"$ref":"#/components/responses/Internal"}
+        }
+      }
+    },
+    "/api/v1/villages/{villageId}/facilities/{facilityId}": {
+      "parameters": [
+        {
+          "name": "villageId",
+          "in": "path",
+          "required": true,
+          "schema": {"type":"integer","minimum":1,"maximum":2147483647}
+        },
+        {
+          "name": "facilityId",
+          "in": "path",
+          "required": true,
+          "schema": {"type":"integer","minimum":1,"maximum":2147483647}
+        }
+      ],
+      "get": {
+        "tags": ["Facilities"],
+        "summary": "Read a public facility",
+        "operationId": "getPublicFacility",
+        "description": "The parent village must be approved.",
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["data"],
+                  "properties": {"data":{"$ref":"#/components/schemas/PublicFacility"}}
+                }
+              }
+            }
+          },
+          "400": {"$ref":"#/components/responses/InvalidRequest"},
+          "404": {"$ref":"#/components/responses/NotFound"},
+          "500": {"$ref":"#/components/responses/Internal"}
+        }
+      },
+      "patch": {
+        "tags": ["Facilities"],
+        "summary": "Update a public facility",
+        "operationId": "updatePublicFacility",
+        "description": "The parent village must be approved.",
+        "security": [{"bearerAuth":[]}],
+        "x-roles": ["EDITOR","ADMIN"],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {"$ref":"#/components/schemas/PublicFacilityPatch"},
+              "example": {"description":"Public reading room."}
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["data"],
+                  "properties": {"data":{"$ref":"#/components/schemas/PublicFacility"}}
+                }
+              }
+            }
+          },
+          "400": {"$ref":"#/components/responses/InvalidRequest"},
+          "401": {"$ref":"#/components/responses/Unauthorized"},
+          "403": {"$ref":"#/components/responses/Forbidden"},
+          "404": {"$ref":"#/components/responses/NotFound"},
+          "409": {"$ref":"#/components/responses/Conflict"},
+          "413": {"$ref":"#/components/responses/TooLarge"},
+          "500": {"$ref":"#/components/responses/Internal"}
+        }
+      },
+      "delete": {
+        "tags": ["Facilities"],
+        "summary": "Delete a public facility",
+        "operationId": "deletePublicFacility",
+        "description": "The parent village must be approved.",
+        "security": [{"bearerAuth":[]}],
+        "x-roles": ["ADMIN"],
+        "responses": {
+          "204": {"description":"Deleted. No response body."},
+          "400": {"$ref":"#/components/responses/InvalidRequest"},
+          "401": {"$ref":"#/components/responses/Unauthorized"},
+          "403": {"$ref":"#/components/responses/Forbidden"},
+          "404": {"$ref":"#/components/responses/NotFound"},
+          "409": {"$ref":"#/components/responses/Conflict"},
+          "500": {"$ref":"#/components/responses/Internal"}
+        }
+      }
+    },
+    "/api/v1/sources": {
+      "get": {
+        "tags": ["Sources"],
+        "summary": "List citation sources",
+        "operationId": "listSources",
+        "parameters": [
+          {"name":"search","in":"query","schema":{"type":"string","maxLength":100}},
+          {
+            "name": "sortBy",
+            "in": "query",
+            "schema": {"default":"id","type":"string","enum":["id","title","publicationYear","createdAt"]}
+          },
+          {"name":"sortOrder","in":"query","schema":{"default":"asc","type":"string","enum":["asc","desc"]}},
+          {"name":"page","in":"query","schema":{"type":"integer","minimum":1,"maximum":100000,"default":1}},
+          {"name":"limit","in":"query","schema":{"type":"integer","minimum":1,"maximum":100,"default":10}}
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["data","pagination"],
+                  "properties": {
+                    "data": {"type":"array","items":{"$ref":"#/components/schemas/Source"}},
+                    "pagination": {"$ref":"#/components/schemas/Pagination"}
+                  }
+                }
+              }
+            }
+          },
+          "400": {"$ref":"#/components/responses/InvalidRequest"},
+          "500": {"$ref":"#/components/responses/Internal"}
+        }
+      },
+      "post": {
+        "tags": ["Sources"],
+        "summary": "Create a source",
+        "operationId": "createSource",
+        "security": [{"bearerAuth":[]}],
+        "x-roles": ["EDITOR","ADMIN"],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {"$ref":"#/components/schemas/SourceCreate"},
+              "example": {"title":"Sample census","publicationYear":2020}
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {"type":"object","required":["data"],"properties":{"data":{"$ref":"#/components/schemas/Source"}}}
+              }
+            },
+            "headers": {"Location":{"description":"Path to the created source.","schema":{"type":"string"}}}
+          },
+          "400": {"$ref":"#/components/responses/InvalidRequest"},
+          "401": {"$ref":"#/components/responses/Unauthorized"},
+          "403": {"$ref":"#/components/responses/Forbidden"},
+          "413": {"$ref":"#/components/responses/TooLarge"},
+          "500": {"$ref":"#/components/responses/Internal"}
+        }
+      }
+    },
+    "/api/v1/sources/{id}": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {"type":"integer","minimum":1,"maximum":2147483647}
+        }
+      ],
+      "get": {
+        "tags": ["Sources"],
+        "summary": "Read a source and its citation counts",
+        "operationId": "getSource",
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["data"],
+                  "properties": {"data":{"$ref":"#/components/schemas/SourceDetails"}}
+                }
+              }
+            }
+          },
+          "400": {"$ref":"#/components/responses/InvalidRequest"},
+          "404": {"$ref":"#/components/responses/NotFound"},
+          "500": {"$ref":"#/components/responses/Internal"}
+        }
+      },
+      "patch": {
+        "tags": ["Sources"],
+        "summary": "Update a source",
+        "operationId": "updateSource",
+        "security": [{"bearerAuth":[]}],
+        "x-roles": ["EDITOR","ADMIN"],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {"schema":{"$ref":"#/components/schemas/SourcePatch"},"example":{"notes":"Digitized copy"}}
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {"type":"object","required":["data"],"properties":{"data":{"$ref":"#/components/schemas/Source"}}}
+              }
+            }
+          },
+          "400": {"$ref":"#/components/responses/InvalidRequest"},
+          "401": {"$ref":"#/components/responses/Unauthorized"},
+          "403": {"$ref":"#/components/responses/Forbidden"},
+          "404": {"$ref":"#/components/responses/NotFound"},
+          "413": {"$ref":"#/components/responses/TooLarge"},
+          "500": {"$ref":"#/components/responses/Internal"}
+        }
+      },
+      "delete": {
+        "tags": ["Sources"],
+        "summary": "Delete an unused source",
+        "operationId": "deleteSource",
+        "security": [{"bearerAuth":[]}],
+        "x-roles": ["ADMIN"],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/DeleteResult"}}}
+          },
+          "400": {"$ref":"#/components/responses/InvalidRequest"},
+          "401": {"$ref":"#/components/responses/Unauthorized"},
+          "403": {"$ref":"#/components/responses/Forbidden"},
+          "404": {"$ref":"#/components/responses/NotFound"},
+          "409": {
+            "description": "At least one record cites this source.",
+            "content": {
+              "application/json": {
+                "schema": {"$ref":"#/components/schemas/Error"},
+                "example": {
+                  "error": {"code":"SOURCE_IN_USE","message":"Source is cited by 1 record(s); update those records first"}
+                }
+              }
+            }
+          },
+          "500": {"$ref":"#/components/responses/Internal"}
+        }
+      }
+    },
+    "/api/v1/governorates": {
+      "get": {
+        "tags": ["Governorates"],
+        "summary": "List governorates",
+        "operationId": "listGovernorates",
+        "parameters": [
+          {"name":"search","in":"query","schema":{"type":"string","minLength":1,"maxLength":200}},
+          {
+            "name": "sortBy",
+            "in": "query",
+            "schema": {"default":"arabicName","type":"string","enum":["id","arabicName","englishName"]}
+          },
+          {"name":"sortOrder","in":"query","schema":{"default":"asc","type":"string","enum":["asc","desc"]}},
+          {"name":"page","in":"query","schema":{"type":"integer","minimum":1,"maximum":100000,"default":1}},
+          {"name":"limit","in":"query","schema":{"type":"integer","minimum":1,"maximum":100,"default":10}}
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["data","pagination"],
+                  "properties": {
+                    "data": {"type":"array","items":{"$ref":"#/components/schemas/Governorate"}},
+                    "pagination": {"$ref":"#/components/schemas/Pagination"}
+                  }
+                }
+              }
+            }
+          },
+          "400": {"$ref":"#/components/responses/InvalidRequest"},
+          "500": {"$ref":"#/components/responses/Internal"}
+        }
+      }
+    },
+    "/api/v1/governorates/{governorateId}": {
+      "parameters": [
+        {
+          "name": "governorateId",
+          "in": "path",
+          "required": true,
+          "schema": {"type":"integer","minimum":1,"maximum":2147483647}
+        }
+      ],
+      "get": {
+        "tags": ["Governorates"],
+        "summary": "Read a governorate",
+        "operationId": "getGovernorate",
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["data"],
+                  "properties": {"data":{"$ref":"#/components/schemas/Governorate"}}
+                }
+              }
+            }
+          },
+          "400": {"$ref":"#/components/responses/InvalidRequest"},
+          "404": {"$ref":"#/components/responses/NotFound"},
+          "500": {"$ref":"#/components/responses/Internal"}
+        }
+      }
+    },
+    "/api/v1/audit-logs": {
+      "get": {
+        "tags": ["Audit"],
+        "summary": "List audit entries",
+        "operationId": "listAuditLogs",
+        "description": "Defaults to newest first. The from and to filters are inclusive ISO date-times with offsets.",
+        "security": [{"bearerAuth":[]}],
+        "x-roles": ["ADMIN"],
+        "parameters": [
+          {
+            "name": "entityType",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "Village",
+                "Source",
+                "PopulationRecord",
+                "AgriculturalProduct",
+                "EconomicActivity",
+                "AlternativeVillageName",
+                "HistoricalEvent",
+                "HeritageItem",
+                "Landmark",
+                "PublicFacility"
+              ]
+            }
+          },
+          {"name":"entityId","in":"query","schema":{"type":"integer","minimum":1,"maximum":2147483647}},
+          {"name":"userId","in":"query","schema":{"type":"integer","minimum":1,"maximum":2147483647}},
+          {
+            "name": "action",
+            "in": "query",
+            "schema": {"type":"string","enum":["CREATE","UPDATE","DELETE","APPROVE","REJECT"]}
+          },
+          {"name":"from","in":"query","schema":{"type":"string","format":"date-time"}},
+          {"name":"to","in":"query","schema":{"type":"string","format":"date-time"}},
+          {"name":"sortOrder","in":"query","schema":{"default":"desc","type":"string","enum":["asc","desc"]}},
+          {"name":"page","in":"query","schema":{"type":"integer","minimum":1,"maximum":100000,"default":1}},
+          {"name":"limit","in":"query","schema":{"type":"integer","minimum":1,"maximum":100,"default":10}}
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["data","pagination"],
+                  "properties": {
+                    "data": {"type":"array","items":{"$ref":"#/components/schemas/AuditLog"}},
+                    "pagination": {"$ref":"#/components/schemas/Pagination"}
+                  }
+                }
+              }
+            }
+          },
+          "400": {"$ref":"#/components/responses/InvalidRequest"},
+          "401": {"$ref":"#/components/responses/Unauthorized"},
+          "403": {"$ref":"#/components/responses/Forbidden"},
+          "500": {"$ref":"#/components/responses/Internal"}
+        }
+      }
+    },
+    "/api/v1/geocoding/search": {
+      "get": {
+        "tags": ["Geocoding"],
+        "summary": "Look up locations using Nominatim",
+        "operationId": "searchGeocoding",
+        "description": "Searches locations in Palestine. Preserve the provider attribution when displaying results.",
+        "parameters": [{"name":"q","in":"query","required":true,"schema":{"type":"string","minLength":2,"maxLength":100}}],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["data"],
+                  "properties": {"data":{"$ref":"#/components/schemas/GeocodingResult"}}
+                }
+              }
+            }
+          },
+          "400": {"$ref":"#/components/responses/InvalidRequest"},
+          "500": {"$ref":"#/components/responses/Internal"},
+          "502": {
+            "description": "Provider unavailable, returned an error or sent an invalid response.",
+            "content": {
+              "application/json": {
+                "schema": {"$ref":"#/components/schemas/Error"},
+                "example": {"error":{"code":"GEOCODING_PROVIDER_ERROR","message":"Geocoding provider returned an error"}}
+              }
+            }
+          },
+          "503": {
+            "description": "Geocoding not configured, the queue is full or the provider rate limited the request.",
+            "content": {
+              "application/json": {
+                "schema": {"$ref":"#/components/schemas/Error"},
+                "example": {"error":{"code":"GEOCODING_RATE_LIMITED","message":"Geocoding provider rate limit reached"}}
+              }
+            }
+          },
+          "504": {
+            "description": "An upstream request timed out.",
+            "content": {
+              "application/json": {
+                "schema": {"$ref":"#/components/schemas/Error"},
+                "example": {"error":{"code":"GEOCODING_TIMEOUT","message":"Geocoding provider timed out"}}
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {"bearerAuth":{"type":"http","scheme":"bearer","bearerFormat":"JWT"}},
+    "schemas": {
+      "Governorate": {
+        "type": "object",
+        "required": ["id","arabicName","englishName","createdAt","updatedAt"],
+        "properties": {
+          "id": {"type":"integer","minimum":1,"maximum":2147483647},
+          "arabicName": {"type":"string"},
+          "englishName": {"type":"string"},
+          "createdAt": {"type":"string","format":"date-time"},
+          "updatedAt": {"type":"string","format":"date-time"}
+        }
+      },
+      "AlternativeVillageName": {
+        "type": "object",
+        "required": ["id","name","language","nameType","villageId","createdAt"],
+        "properties": {
+          "id": {"type":"integer","minimum":1,"maximum":2147483647},
+          "name": {"type":"string"},
+          "language": {"type":"string","nullable":true},
+          "nameType": {"type":"string","nullable":true},
+          "villageId": {"type":"integer","minimum":1,"maximum":2147483647},
+          "createdAt": {"type":"string","format":"date-time"}
+        }
+      },
+      "AgriculturalProduct": {
+        "type": "object",
+        "required": ["id","name","description","villageId","createdAt","updatedAt"],
+        "properties": {
+          "id": {"type":"integer","minimum":1,"maximum":2147483647},
+          "name": {"type":"string"},
+          "description": {"type":"string","nullable":true},
+          "villageId": {"type":"integer","minimum":1,"maximum":2147483647},
+          "createdAt": {"type":"string","format":"date-time"},
+          "updatedAt": {"type":"string","format":"date-time"}
+        }
+      },
+      "EconomicActivity": {
+        "type": "object",
+        "required": ["id","name","category","description","villageId","createdAt","updatedAt"],
+        "properties": {
+          "id": {"type":"integer","minimum":1,"maximum":2147483647},
+          "name": {"type":"string"},
+          "category": {"type":"string","nullable":true},
+          "description": {"type":"string","nullable":true},
+          "villageId": {"type":"integer","minimum":1,"maximum":2147483647},
+          "createdAt": {"type":"string","format":"date-time"},
+          "updatedAt": {"type":"string","format":"date-time"}
+        }
+      },
+      "PublicFacility": {
+        "type": "object",
+        "required": ["id","name","type","description","villageId","createdAt","updatedAt"],
+        "properties": {
+          "id": {"type":"integer","minimum":1,"maximum":2147483647},
+          "name": {"type":"string"},
+          "type": {"type":"string"},
+          "description": {"type":"string","nullable":true},
+          "villageId": {"type":"integer","minimum":1,"maximum":2147483647},
+          "createdAt": {"type":"string","format":"date-time"},
+          "updatedAt": {"type":"string","format":"date-time"}
+        }
+      },
+      "Source": {
+        "type": "object",
+        "required": ["id","title","author","url","publisher","publicationYear","notes","createdAt","updatedAt"],
+        "properties": {
+          "id": {"type":"integer","minimum":1,"maximum":2147483647},
+          "title": {"type":"string"},
+          "author": {"type":"string","nullable":true},
+          "url": {"type":"string","nullable":true},
+          "publisher": {"type":"string","nullable":true},
+          "publicationYear": {"type":"integer","nullable":true},
+          "notes": {"type":"string","nullable":true},
+          "createdAt": {"type":"string","format":"date-time"},
+          "updatedAt": {"type":"string","format":"date-time"}
+        }
+      },
+      "PopulationRecord": {
+        "type": "object",
+        "required": ["id","population","year","notes","villageId","sourceId","createdAt","updatedAt","source"],
+        "properties": {
+          "id": {"type":"integer","minimum":1,"maximum":2147483647},
+          "population": {"type":"integer"},
+          "year": {"type":"integer"},
+          "notes": {"type":"string","nullable":true},
+          "villageId": {"type":"integer","minimum":1,"maximum":2147483647},
+          "sourceId": {"type":"integer","minimum":1,"maximum":2147483647,"nullable":true},
+          "createdAt": {"type":"string","format":"date-time"},
+          "updatedAt": {"type":"string","format":"date-time"},
+          "source": {
+            "type": "object",
+            "required": ["id","title","author","url","publisher","publicationYear","notes","createdAt","updatedAt"],
+            "properties": {
+              "id": {"type":"integer","minimum":1,"maximum":2147483647},
+              "title": {"type":"string"},
+              "author": {"type":"string","nullable":true},
+              "url": {"type":"string","nullable":true},
+              "publisher": {"type":"string","nullable":true},
+              "publicationYear": {"type":"integer","nullable":true},
+              "notes": {"type":"string","nullable":true},
+              "createdAt": {"type":"string","format":"date-time"},
+              "updatedAt": {"type":"string","format":"date-time"}
+            },
+            "nullable": true
+          }
+        }
+      },
+      "HistoricalEvent": {
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "description",
+          "eventDate",
+          "eventYear",
+          "villageId",
+          "sourceId",
+          "createdAt",
+          "updatedAt",
+          "source"
+        ],
+        "properties": {
+          "id": {"type":"integer","minimum":1,"maximum":2147483647},
+          "title": {"type":"string"},
+          "description": {"type":"string"},
+          "eventDate": {"type":"string","format":"date-time","nullable":true},
+          "eventYear": {"type":"integer","nullable":true},
+          "villageId": {"type":"integer","minimum":1,"maximum":2147483647},
+          "sourceId": {"type":"integer","minimum":1,"maximum":2147483647,"nullable":true},
+          "createdAt": {"type":"string","format":"date-time"},
+          "updatedAt": {"type":"string","format":"date-time"},
+          "source": {
+            "type": "object",
+            "required": ["id","title","author","url","publisher","publicationYear","notes","createdAt","updatedAt"],
+            "properties": {
+              "id": {"type":"integer","minimum":1,"maximum":2147483647},
+              "title": {"type":"string"},
+              "author": {"type":"string","nullable":true},
+              "url": {"type":"string","nullable":true},
+              "publisher": {"type":"string","nullable":true},
+              "publicationYear": {"type":"integer","nullable":true},
+              "notes": {"type":"string","nullable":true},
+              "createdAt": {"type":"string","format":"date-time"},
+              "updatedAt": {"type":"string","format":"date-time"}
+            },
+            "nullable": true
+          }
+        }
+      },
+      "Landmark": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "type",
+          "description",
+          "latitude",
+          "longitude",
+          "villageId",
+          "sourceId",
+          "createdAt",
+          "updatedAt",
+          "source"
+        ],
+        "properties": {
+          "id": {"type":"integer","minimum":1,"maximum":2147483647},
+          "name": {"type":"string"},
+          "type": {"type":"string","nullable":true},
+          "description": {"type":"string","nullable":true},
+          "latitude": {"type":"string","description":"Decimal serialized as a JSON string.","nullable":true},
+          "longitude": {"type":"string","description":"Decimal serialized as a JSON string.","nullable":true},
+          "villageId": {"type":"integer","minimum":1,"maximum":2147483647},
+          "sourceId": {"type":"integer","minimum":1,"maximum":2147483647,"nullable":true},
+          "createdAt": {"type":"string","format":"date-time"},
+          "updatedAt": {"type":"string","format":"date-time"},
+          "source": {
+            "type": "object",
+            "required": ["id","title","author","url","publisher","publicationYear","notes","createdAt","updatedAt"],
+            "properties": {
+              "id": {"type":"integer","minimum":1,"maximum":2147483647},
+              "title": {"type":"string"},
+              "author": {"type":"string","nullable":true},
+              "url": {"type":"string","nullable":true},
+              "publisher": {"type":"string","nullable":true},
+              "publicationYear": {"type":"integer","nullable":true},
+              "notes": {"type":"string","nullable":true},
+              "createdAt": {"type":"string","format":"date-time"},
+              "updatedAt": {"type":"string","format":"date-time"}
+            },
+            "nullable": true
+          }
+        }
+      },
+      "HeritageItem": {
+        "type": "object",
+        "required": ["id","name","category","description","villageId","sourceId","createdAt","updatedAt","source"],
+        "properties": {
+          "id": {"type":"integer","minimum":1,"maximum":2147483647},
+          "name": {"type":"string"},
+          "category": {"type":"string","nullable":true},
+          "description": {"type":"string","nullable":true},
+          "villageId": {"type":"integer","minimum":1,"maximum":2147483647},
+          "sourceId": {"type":"integer","minimum":1,"maximum":2147483647,"nullable":true},
+          "createdAt": {"type":"string","format":"date-time"},
+          "updatedAt": {"type":"string","format":"date-time"},
+          "source": {
+            "type": "object",
+            "required": ["id","title","author","url","publisher","publicationYear","notes","createdAt","updatedAt"],
+            "properties": {
+              "id": {"type":"integer","minimum":1,"maximum":2147483647},
+              "title": {"type":"string"},
+              "author": {"type":"string","nullable":true},
+              "url": {"type":"string","nullable":true},
+              "publisher": {"type":"string","nullable":true},
+              "publicationYear": {"type":"integer","nullable":true},
+              "notes": {"type":"string","nullable":true},
+              "createdAt": {"type":"string","format":"date-time"},
+              "updatedAt": {"type":"string","format":"date-time"}
+            },
+            "nullable": true
+          }
+        }
+      },
+      "Village": {
+        "type": "object",
+        "required": [
+          "id",
+          "arabicName",
+          "englishName",
+          "nameOrigin",
+          "locationDescription",
+          "latitude",
+          "longitude",
+          "elevation",
+          "landArea",
+          "historicalOverview",
+          "governorateId",
+          "createdAt",
+          "updatedAt"
+        ],
+        "properties": {
+          "id": {"type":"integer","minimum":1,"maximum":2147483647},
+          "arabicName": {"type":"string"},
+          "englishName": {"type":"string","nullable":true},
+          "nameOrigin": {"type":"string","nullable":true},
+          "locationDescription": {"type":"string","nullable":true},
+          "latitude": {"type":"string","description":"Decimal serialized as a JSON string.","nullable":true},
+          "longitude": {"type":"string","description":"Decimal serialized as a JSON string.","nullable":true},
+          "elevation": {"type":"number","nullable":true},
+          "landArea": {"type":"number","nullable":true},
+          "historicalOverview": {"type":"string","nullable":true},
+          "governorateId": {"type":"integer","minimum":1,"maximum":2147483647},
+          "createdAt": {"type":"string","format":"date-time"},
+          "updatedAt": {"type":"string","format":"date-time"}
+        }
+      },
+      "VillageSubmission": {
+        "type": "object",
+        "required": [
+          "id",
+          "arabicName",
+          "englishName",
+          "nameOrigin",
+          "locationDescription",
+          "latitude",
+          "longitude",
+          "elevation",
+          "landArea",
+          "historicalOverview",
+          "governorateId",
+          "status",
+          "submittedById",
+          "reviewedById",
+          "reviewedAt",
+          "rejectionReason",
+          "createdAt",
+          "updatedAt"
+        ],
+        "properties": {
+          "id": {"type":"integer","minimum":1,"maximum":2147483647},
+          "arabicName": {"type":"string"},
+          "englishName": {"type":"string","nullable":true},
+          "nameOrigin": {"type":"string","nullable":true},
+          "locationDescription": {"type":"string","nullable":true},
+          "latitude": {"type":"string","description":"Decimal serialized as a JSON string.","nullable":true},
+          "longitude": {"type":"string","description":"Decimal serialized as a JSON string.","nullable":true},
+          "elevation": {"type":"number","nullable":true},
+          "landArea": {"type":"number","nullable":true},
+          "historicalOverview": {"type":"string","nullable":true},
+          "governorateId": {"type":"integer","minimum":1,"maximum":2147483647},
+          "status": {"type":"string","enum":["PENDING","APPROVED","REJECTED"]},
+          "submittedById": {"type":"integer","minimum":1,"maximum":2147483647,"nullable":true},
+          "reviewedById": {"type":"integer","minimum":1,"maximum":2147483647,"nullable":true},
+          "reviewedAt": {"type":"string","format":"date-time","nullable":true},
+          "rejectionReason": {"type":"string","nullable":true},
+          "createdAt": {"type":"string","format":"date-time"},
+          "updatedAt": {"type":"string","format":"date-time"}
+        }
+      },
+      "User": {
+        "type": "object",
+        "required": ["id","name","email","role"],
+        "properties": {
+          "id": {"type":"integer","minimum":1,"maximum":2147483647},
+          "name": {"type":"string"},
+          "email": {"type":"string","format":"email"},
+          "role": {"type":"string","enum":["ADMIN","EDITOR","VIEWER"]}
+        }
+      },
+      "Session": {
+        "type": "object",
+        "required": ["user","accessToken","tokenType","expiresIn"],
+        "properties": {
+          "user": {"$ref":"#/components/schemas/User"},
+          "accessToken": {"type":"string"},
+          "tokenType": {"type":"string","enum":["Bearer"]},
+          "expiresIn": {"type":"string"}
+        }
+      },
+      "SourceDetails": {
+        "type": "object",
+        "required": ["id","title","author","url","publisher","publicationYear","notes","createdAt","updatedAt","usage"],
+        "properties": {
+          "id": {"type":"integer","minimum":1,"maximum":2147483647},
+          "title": {"type":"string"},
+          "author": {"type":"string","nullable":true},
+          "url": {"type":"string","nullable":true},
+          "publisher": {"type":"string","nullable":true},
+          "publicationYear": {"type":"integer","nullable":true},
+          "notes": {"type":"string","nullable":true},
+          "createdAt": {"type":"string","format":"date-time"},
+          "updatedAt": {"type":"string","format":"date-time"},
+          "usage": {
+            "type": "object",
+            "required": ["populationRecords","historicalEvents","landmarks","heritageItems","total"],
+            "properties": {
+              "populationRecords": {"type":"integer","minimum":0},
+              "historicalEvents": {"type":"integer","minimum":0},
+              "landmarks": {"type":"integer","minimum":0},
+              "heritageItems": {"type":"integer","minimum":0},
+              "total": {"type":"integer","minimum":0}
+            }
+          }
+        }
+      },
+      "AuditLog": {
+        "type": "object",
+        "required": ["id","action","entityType","entityId","description","changes","userId","createdAt","user"],
+        "properties": {
+          "id": {"type":"integer","minimum":1,"maximum":2147483647},
+          "action": {"type":"string","enum":["CREATE","UPDATE","DELETE","APPROVE","REJECT"]},
+          "entityType": {"type":"string"},
+          "entityId": {"type":"integer","minimum":1,"maximum":2147483647,"nullable":true},
+          "description": {"type":"string","nullable":true},
+          "changes": {
+            "type": "object",
+            "nullable": true,
+            "description": "Create records have after, deletes have before, and updates or reviews map changed fields to from/to pairs. Older records may have null."
+          },
+          "userId": {"type":"integer","minimum":1,"maximum":2147483647,"nullable":true},
+          "createdAt": {"type":"string","format":"date-time"},
+          "user": {
+            "type": "object",
+            "required": ["id","name","role"],
+            "properties": {
+              "id": {"type":"integer","minimum":1,"maximum":2147483647},
+              "name": {"type":"string"},
+              "role": {"type":"string","enum":["ADMIN","EDITOR","VIEWER"]}
+            },
+            "nullable": true
+          }
+        }
+      },
+      "Pagination": {
+        "type": "object",
+        "required": ["total","page","limit","totalPages"],
+        "properties": {
+          "total": {"type":"integer","minimum":0},
+          "page": {"type":"integer","minimum":1,"maximum":100000},
+          "limit": {"type":"integer","minimum":1,"maximum":100},
+          "totalPages": {"type":"integer","minimum":0}
+        }
+      },
+      "Error": {
+        "type": "object",
+        "required": ["error"],
+        "properties": {
+          "error": {
+            "type": "object",
+            "required": ["code","message"],
+            "properties": {
+              "code": {"type":"string"},
+              "message": {"type":"string"},
+              "details": {"type":"array","items":{"type":"object"}}
+            }
+          }
+        }
+      },
+      "DeleteResult": {
+        "type": "object",
+        "required": ["data","message"],
+        "properties": {
+          "data": {
+            "type": "object",
+            "required": ["id"],
+            "properties": {"id":{"type":"integer","minimum":1,"maximum":2147483647}}
+          },
+          "message": {"type":"string"}
+        }
+      },
+      "NearbyResult": {
+        "type": "object",
+        "required": ["data","meta"],
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["id","arabicName","englishName","latitude","longitude","governorateId","distanceKm"],
+              "properties": {
+                "id": {"type":"integer","minimum":1,"maximum":2147483647},
+                "arabicName": {"type":"string"},
+                "englishName": {"type":"string","nullable":true},
+                "latitude": {"type":"number"},
+                "longitude": {"type":"number"},
+                "governorateId": {"type":"integer","minimum":1,"maximum":2147483647},
+                "distanceKm": {"type":"number","minimum":0}
+              }
+            }
+          },
+          "meta": {
+            "type": "object",
+            "required": ["origin","radiusKm","count"],
+            "properties": {
+              "origin": {
+                "type": "object",
+                "required": ["id","arabicName","englishName","latitude","longitude"],
+                "properties": {
+                  "id": {"type":"integer","minimum":1,"maximum":2147483647},
+                  "arabicName": {"type":"string"},
+                  "englishName": {"type":"string","nullable":true},
+                  "latitude": {"type":"number"},
+                  "longitude": {"type":"number"}
+                }
+              },
+              "radiusKm": {"type":"number","minimum":0.1,"maximum":100},
+              "count": {"type":"integer","minimum":0}
+            }
+          }
+        }
+      },
+      "GeocodingResult": {
+        "type": "object",
+        "required": ["query","results","provider","attribution","cached"],
+        "properties": {
+          "query": {"type":"string"},
+          "results": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["osmId","name","latitude","longitude","type"],
+              "properties": {
+                "osmId": {"type":"integer","nullable":true},
+                "name": {"type":"string"},
+                "latitude": {"type":"number"},
+                "longitude": {"type":"number"},
+                "type": {"type":"string","nullable":true}
+              }
+            }
+          },
+          "provider": {"type":"string"},
+          "attribution": {"type":"string"},
+          "cached": {"type":"boolean"}
+        }
+      },
+      "RegisterRequest": {
+        "type": "object",
+        "properties": {
+          "name": {"type":"string","minLength":1,"maxLength":100},
+          "email": {"type":"string"},
+          "password": {"type":"string","minLength":8,"maxLength":72}
+        },
+        "required": ["name","email","password"],
+        "additionalProperties": false
+      },
+      "LoginRequest": {
+        "type": "object",
+        "properties": {"email":{"type":"string"},"password":{"type":"string","minLength":1,"maxLength":72}},
+        "required": ["email","password"],
+        "additionalProperties": false
+      },
+      "VillageCreate": {
+        "type": "object",
+        "properties": {
+          "arabicName": {"type":"string","minLength":1},
+          "englishName": {"nullable":true,"type":"string","minLength":1},
+          "governorateId": {"type":"integer","minimum":0,"exclusiveMinimum":true,"maximum":2147483647},
+          "nameOrigin": {"nullable":true,"type":"string"},
+          "locationDescription": {"nullable":true,"type":"string"},
+          "historicalOverview": {"nullable":true,"type":"string"},
+          "latitude": {"nullable":true,"type":"number","minimum":-90,"maximum":90},
+          "longitude": {"nullable":true,"type":"number","minimum":-180,"maximum":180},
+          "elevation": {"nullable":true,"type":"number"},
+          "landArea": {"nullable":true,"type":"number","minimum":0}
+        },
+        "required": ["arabicName","governorateId"],
+        "additionalProperties": false
+      },
+      "VillagePatch": {
+        "type": "object",
+        "properties": {
+          "arabicName": {"type":"string","minLength":1},
+          "englishName": {"nullable":true,"type":"string","minLength":1},
+          "governorateId": {"type":"integer","minimum":0,"exclusiveMinimum":true,"maximum":2147483647},
+          "nameOrigin": {"nullable":true,"type":"string"},
+          "locationDescription": {"nullable":true,"type":"string"},
+          "historicalOverview": {"nullable":true,"type":"string"},
+          "latitude": {"nullable":true,"type":"number","minimum":-90,"maximum":90},
+          "longitude": {"nullable":true,"type":"number","minimum":-180,"maximum":180},
+          "elevation": {"nullable":true,"type":"number"},
+          "landArea": {"nullable":true,"type":"number","minimum":0}
+        },
+        "additionalProperties": false,
+        "minProperties": 1
+      },
+      "RejectRequest": {
+        "type": "object",
+        "properties": {"reason":{"type":"string","minLength":1,"maxLength":1000}},
+        "required": ["reason"],
+        "additionalProperties": false
+      },
+      "PopulationRecordCreate": {
+        "type": "object",
+        "properties": {
+          "population": {"type":"integer","minimum":0,"maximum":2147483647},
+          "year": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991,
+            "description": "Cannot be later than the current year."
+          },
+          "sourceId": {"type":"integer","minimum":0,"exclusiveMinimum":true,"maximum":2147483647},
+          "notes": {"nullable":true,"type":"string","maxLength":2000}
+        },
+        "required": ["population","year","sourceId"],
+        "additionalProperties": false
+      },
+      "PopulationRecordPatch": {
+        "type": "object",
+        "properties": {
+          "population": {"type":"integer","minimum":0,"maximum":2147483647},
+          "year": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991,
+            "description": "Cannot be later than the current year."
+          },
+          "sourceId": {"type":"integer","minimum":0,"exclusiveMinimum":true,"maximum":2147483647},
+          "notes": {"nullable":true,"type":"string","maxLength":2000}
+        },
+        "additionalProperties": false,
+        "minProperties": 1
+      },
+      "AgriculturalProductCreate": {
+        "type": "object",
+        "properties": {
+          "name": {"type":"string","minLength":1,"maxLength":200},
+          "description": {"nullable":true,"type":"string","maxLength":5000}
+        },
+        "required": ["name"],
+        "additionalProperties": false
+      },
+      "AgriculturalProductPatch": {
+        "type": "object",
+        "properties": {
+          "name": {"type":"string","minLength":1,"maxLength":200},
+          "description": {"nullable":true,"type":"string","maxLength":5000}
+        },
+        "additionalProperties": false,
+        "minProperties": 1
+      },
+      "EconomicActivityCreate": {
+        "type": "object",
+        "properties": {
+          "name": {"type":"string","minLength":1,"maxLength":200},
+          "category": {"nullable":true,"type":"string","minLength":1,"maxLength":100},
+          "description": {"nullable":true,"type":"string","maxLength":5000}
+        },
+        "required": ["name"],
+        "additionalProperties": false
+      },
+      "EconomicActivityPatch": {
+        "type": "object",
+        "properties": {
+          "name": {"type":"string","minLength":1,"maxLength":200},
+          "category": {"nullable":true,"type":"string","minLength":1,"maxLength":100},
+          "description": {"nullable":true,"type":"string","maxLength":5000}
+        },
+        "additionalProperties": false,
+        "minProperties": 1
+      },
+      "AlternativeVillageNameCreate": {
+        "type": "object",
+        "properties": {
+          "name": {"type":"string","minLength":1,"maxLength":200},
+          "language": {"nullable":true,"type":"string","minLength":1,"maxLength":50},
+          "nameType": {"nullable":true,"type":"string","minLength":1,"maxLength":50}
+        },
+        "required": ["name"],
+        "additionalProperties": false
+      },
+      "AlternativeVillageNamePatch": {
+        "type": "object",
+        "properties": {
+          "name": {"type":"string","minLength":1,"maxLength":200},
+          "language": {"nullable":true,"type":"string","minLength":1,"maxLength":50},
+          "nameType": {"nullable":true,"type":"string","minLength":1,"maxLength":50}
+        },
+        "additionalProperties": false,
+        "minProperties": 1
+      },
+      "HistoricalEventCreate": {
+        "type": "object",
+        "properties": {
+          "title": {"type":"string","minLength":1,"maxLength":200},
+          "description": {"type":"string","minLength":1,"maxLength":5000},
+          "eventDate": {
+            "nullable": true,
+            "type": "string",
+            "format": "date",
+            "description": "Calendar date (YYYY-MM-DD). If a date is present, eventYear must agree with its UTC year."
+          },
+          "eventYear": {"nullable":true,"type":"integer","minimum":1,"maximum":9999},
+          "sourceId": {"nullable":true,"type":"integer","minimum":0,"exclusiveMinimum":true,"maximum":2147483647}
+        },
+        "required": ["title","description"],
+        "additionalProperties": false
+      },
+      "HistoricalEventPatch": {
+        "type": "object",
+        "properties": {
+          "title": {"type":"string","minLength":1,"maxLength":200},
+          "description": {"type":"string","minLength":1,"maxLength":5000},
+          "eventDate": {
+            "nullable": true,
+            "type": "string",
+            "format": "date",
+            "description": "Calendar date (YYYY-MM-DD). If a date is present, eventYear must agree with its UTC year."
+          },
+          "eventYear": {"nullable":true,"type":"integer","minimum":1,"maximum":9999},
+          "sourceId": {"nullable":true,"type":"integer","minimum":0,"exclusiveMinimum":true,"maximum":2147483647}
+        },
+        "additionalProperties": false,
+        "minProperties": 1
+      },
+      "HeritageItemCreate": {
+        "type": "object",
+        "properties": {
+          "name": {"type":"string","minLength":1,"maxLength":200},
+          "category": {"nullable":true,"type":"string","minLength":1,"maxLength":100},
+          "description": {"nullable":true,"type":"string","minLength":1,"maxLength":5000},
+          "sourceId": {"nullable":true,"type":"integer","minimum":0,"exclusiveMinimum":true,"maximum":2147483647}
+        },
+        "required": ["name"],
+        "additionalProperties": false
+      },
+      "HeritageItemPatch": {
+        "type": "object",
+        "properties": {
+          "name": {"type":"string","minLength":1,"maxLength":200},
+          "category": {"nullable":true,"type":"string","minLength":1,"maxLength":100},
+          "description": {"nullable":true,"type":"string","minLength":1,"maxLength":5000},
+          "sourceId": {"nullable":true,"type":"integer","minimum":0,"exclusiveMinimum":true,"maximum":2147483647}
+        },
+        "additionalProperties": false,
+        "minProperties": 1
+      },
+      "LandmarkCreate": {
+        "type": "object",
+        "properties": {
+          "name": {"type":"string","minLength":1,"maxLength":200},
+          "type": {"nullable":true,"type":"string","minLength":1,"maxLength":100},
+          "description": {"nullable":true,"type":"string","minLength":1,"maxLength":5000},
+          "latitude": {"nullable":true,"type":"number","minimum":-90,"maximum":90},
+          "longitude": {"nullable":true,"type":"number","minimum":-180,"maximum":180},
+          "sourceId": {"nullable":true,"type":"integer","minimum":0,"exclusiveMinimum":true,"maximum":2147483647}
+        },
+        "required": ["name"],
+        "additionalProperties": false
+      },
+      "LandmarkPatch": {
+        "type": "object",
+        "properties": {
+          "name": {"type":"string","minLength":1,"maxLength":200},
+          "type": {"nullable":true,"type":"string","minLength":1,"maxLength":100},
+          "description": {"nullable":true,"type":"string","minLength":1,"maxLength":5000},
+          "latitude": {"nullable":true,"type":"number","minimum":-90,"maximum":90},
+          "longitude": {"nullable":true,"type":"number","minimum":-180,"maximum":180},
+          "sourceId": {"nullable":true,"type":"integer","minimum":0,"exclusiveMinimum":true,"maximum":2147483647}
+        },
+        "additionalProperties": false,
+        "minProperties": 1
+      },
+      "PublicFacilityCreate": {
+        "type": "object",
+        "properties": {
+          "name": {"type":"string","minLength":1,"maxLength":200},
+          "type": {"type":"string","minLength":1,"maxLength":100},
+          "description": {"nullable":true,"type":"string","minLength":1,"maxLength":5000}
+        },
+        "required": ["name","type"],
+        "additionalProperties": false
+      },
+      "PublicFacilityPatch": {
+        "type": "object",
+        "properties": {
+          "name": {"type":"string","minLength":1,"maxLength":200},
+          "type": {"type":"string","minLength":1,"maxLength":100},
+          "description": {"nullable":true,"type":"string","minLength":1,"maxLength":5000}
+        },
+        "additionalProperties": false,
+        "minProperties": 1
+      },
+      "SourceCreate": {
+        "type": "object",
+        "properties": {
+          "title": {"type":"string","minLength":1,"maxLength":300},
+          "author": {"nullable":true,"type":"string","minLength":1,"maxLength":200},
+          "publisher": {"nullable":true,"type":"string","minLength":1,"maxLength":200},
+          "url": {
+            "nullable": true,
+            "type": "string",
+            "maxLength": 2000,
+            "format": "uri",
+            "description": "Absolute HTTP or HTTPS URL."
+          },
+          "publicationYear": {
+            "nullable": true,
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991,
+            "description": "Cannot be later than the current year."
+          },
+          "notes": {"nullable":true,"type":"string","minLength":1,"maxLength":2000}
+        },
+        "required": ["title"],
+        "additionalProperties": false
+      },
+      "SourcePatch": {
+        "type": "object",
+        "properties": {
+          "title": {"type":"string","minLength":1,"maxLength":300},
+          "author": {"nullable":true,"type":"string","minLength":1,"maxLength":200},
+          "publisher": {"nullable":true,"type":"string","minLength":1,"maxLength":200},
+          "url": {
+            "nullable": true,
+            "type": "string",
+            "maxLength": 2000,
+            "format": "uri",
+            "description": "Absolute HTTP or HTTPS URL."
+          },
+          "publicationYear": {
+            "nullable": true,
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991,
+            "description": "Cannot be later than the current year."
+          },
+          "notes": {"nullable":true,"type":"string","minLength":1,"maxLength":2000}
+        },
+        "additionalProperties": false,
+        "minProperties": 1
+      }
+    },
+    "responses": {
+      "InvalidRequest": {
+        "description": "Invalid query, path parameter or request body. Malformed JSON uses INVALID_JSON.",
+        "content": {
+          "application/json": {
+            "schema": {"$ref":"#/components/schemas/Error"},
+            "example": {"error":{"code":"VALIDATION_ERROR","message":"Invalid request body"}}
+          }
+        }
+      },
+      "Unauthorized": {
+        "description": "Missing or invalid token, inactive account, or invalid login credentials.",
+        "content": {
+          "application/json": {
+            "schema": {"$ref":"#/components/schemas/Error"},
+            "example": {"error":{"code":"UNAUTHORIZED","message":"Authentication required"}}
+          }
+        }
+      },
+      "Forbidden": {
+        "description": "The authenticated role cannot perform this operation.",
+        "content": {
+          "application/json": {
+            "schema": {"$ref":"#/components/schemas/Error"},
+            "example": {"error":{"code":"FORBIDDEN","message":"Insufficient permissions"}}
+          }
+        }
+      },
+      "NotFound": {
+        "description": "The requested record or a related record does not exist or is not visible.",
+        "content": {
+          "application/json": {
+            "schema": {"$ref":"#/components/schemas/Error"},
+            "example": {"error":{"code":"NOT_FOUND","message":"Village not found"}}
+          }
+        }
+      },
+      "Conflict": {
+        "description": "A state change, uniqueness rule or relationship conflict prevents the operation.",
+        "content": {
+          "application/json": {
+            "schema": {"$ref":"#/components/schemas/Error"},
+            "example": {"error":{"code":"FOREIGN_KEY_CONFLICT","message":"Related data changed or prevents this operation"}}
+          }
+        }
+      },
+      "TooLarge": {
+        "description": "The request body exceeds the JSON parser's size limit.",
+        "content": {
+          "application/json": {
+            "schema": {"$ref":"#/components/schemas/Error"},
+            "example": {"error":{"code":"PAYLOAD_TOO_LARGE","message":"Request body is too large"}}
+          }
+        }
+      },
+      "Internal": {
+        "description": "An unexpected error occurred.",
+        "content": {
+          "application/json": {
+            "schema": {"$ref":"#/components/schemas/Error"},
+            "example": {"error":{"code":"INTERNAL_SERVER_ERROR","message":"Internal server error"}}
+          }
+        }
+      }
+    }
+  }
+}
