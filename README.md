@@ -426,6 +426,24 @@ NOMINATIM_USER_AGENT="Qaryati/1.0 (contact: YOUR_TEAM_EMAIL)"
 
 Replace `YOUR_TEAM_EMAIL` with the team's actual contact address.
 
+
+The remaining settings are optional; the defaults are shown:
+
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `NOMINATIM_BASE_URL` | `https://nominatim.openstreetmap.org` | Provider address, e.g. a self-hosted Nominatim |
+| `GEOCODING_TIMEOUT_MS` | `5000` | Timeout per provider request |
+| `GEOCODING_MIN_INTERVAL_MS` | `1100` | Minimum gap between provider requests |
+| `GEOCODING_MAX_PENDING` | `10` | Queued requests before `503 GEOCODING_BUSY` |
+| `GEOCODING_CACHE_TTL_MS` | `86400000` | How long a result stays cached (24 h) |
+| `GEOCODING_CACHE_MAX_ENTRIES` | `200` | Cached queries per server instance |
+
+### Design
+
+- `nominatim.client.js` is the only file that knows Nominatim (URL, parameters, headers, response format).
+- `geocoding.service.js` handles caching, retries, and request spacing for any provider that offers `name`, `attribution`, and `search(query)`. The provider is injected through `createGeocodingService({ provider, config })`.
+- Replacing Nominatim means writing another client with the same contract and changing the one line that wires it.
+
 The Nominatim public API requires an identifying User-Agent, appropriate attribution, caching, and compliance with its usage policy. This endpoint is not intended for autocomplete or load testing against the public provider.
 
 The rate limiter and cache are in-memory and operate per application instance. A distributed deployment would need shared coordination.
