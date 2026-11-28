@@ -2,7 +2,7 @@
 
 Reviewed 28 November 2026 against the supplied Qaryati Fall 2026 project specification (deadline: 1 December 2026). Code baseline: main commit `db1bc78`, incorporating performance commit `91f68ce`. This is a review of implementation and checked-in evidence, not a claim that every flow has been verified against a live database.
 
-The table below records the original review. Subsequent changes added optional English village names, municipal affiliation, curated nearby-city relationships, OpenAPI documentation, an ERD, and three ADRs. See the [current documentation](README.md).
+The table below records the original review. Subsequent changes added optional English village names, municipal affiliation, curated nearby-city relationships, village-history citations and source retention, database integration tests, OpenAPI documentation, an ERD, and three ADRs. See the [current documentation](README.md).
 
 ## What was implemented at the time of review
 

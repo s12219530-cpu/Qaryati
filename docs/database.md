@@ -25,6 +25,8 @@ erDiagram
     SOURCE |o--o{ HISTORICAL_EVENT : cited_by
     SOURCE |o--o{ LANDMARK : cited_by
     SOURCE |o--o{ HERITAGE_ITEM : cited_by
+    SOURCE |o--o{ VILLAGE : cites_name_origin
+    SOURCE |o--o{ VILLAGE : cites_history
 
     GOVERNORATE {
         int id PK
@@ -37,6 +39,8 @@ erDiagram
         int municipalityId FK "nullable"
         string arabicName
         string englishName "nullable"
+        int nameOriginSourceId FK "nullable"
+        int historicalOverviewSourceId FK "nullable"
         decimal latitude "nullable"
         decimal longitude "nullable"
         enum status
@@ -150,10 +154,10 @@ erDiagram
 - **Administrative affiliation.** A village can have one municipality. The composite foreign key `(municipalityId, governorateId)` ensures the municipality belongs to the same governorate. An unknown municipality is stored as null. Municipalities and cities each have a unique Arabic name within their governorate.
 - **Nearby cities.** `VillageNearbyCity` saves a curated relationship and an optional note. The unique pair `(villageId, cityId)` prevents duplicate links. Cities can belong to another governorate. Deleting a village removes its links, and a referenced city cannot be deleted while links remain.
 - **Population history.** `UNIQUE(villageId, year)` protects the one-figure-per-year rule. Application validation requires a valid source for new records and rejects negative figures and future years. The underlying foreign key can still be null, so the database alone does not guarantee provenance.
-- **Citations.** Sources can be reused across population records, events, landmarks, and heritage items. The source API checks references before allowing deletion. The foreign keys are `SET NULL`, so a database-level delete or a concurrent insert/delete race can still remove a reference. A future change should decide how to retain cited sources and support direct citations for a village's `nameOrigin` and `historicalOverview`.
+- **Citations.** Sources can be reused across population records, events, landmarks, heritage items, village naming origins, and village historical overviews. Each village text field has its own optional source ID. A source ID requires nonblank text in that field. PostgreSQL uses `ON DELETE RESTRICT` for all six citations, including requests that race with deletion. An administrator must clear or replace the citations before deleting a source. The migration leaves existing unknown citations null.
 - **Deletion and auditing.** Deleting a governorate is restricted while villages reference it. Deleting a village cascades to its child records. Audit entries store a logical entity type and ID, which allows them to survive deletion of the target. They store scalar snapshots on create/delete and changes by field on updates and decisions. Hard user deletion can clear audit attribution through `SET NULL`; consider a documented deactivation and retention policy. Cascading database deletes do not create individual child audit entries.
 - **Indexes.** Foreign keys used in village child lookups are indexed. Name search uses GIN trigram indexes on current and alternative names. Ordinary name and status indexes serve common filters and sorting, and audit indexes support actor/entity/time queries. See the [performance report](performance-report.md) for recorded evidence.
 
 ## Remaining data-model work
 
-Nearby villages are calculated by distance. Nearby city links are curated separately. The database still needs a defined policy for competing historical claims and simultaneous updates, and direct source links for village-level history.
+Nearby villages are calculated by distance. Nearby city links are curated separately. Village edits lock the row before reading the values used for validation and audit. The project stores one current value per historical field. Editors must review competing evidence before correction and can trace changes through audit history. A future model could retain alternative historical claims side by side.

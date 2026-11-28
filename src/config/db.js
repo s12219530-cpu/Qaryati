@@ -26,7 +26,7 @@ const prisma = new PrismaClient({
     log:
       process.env.NODE_ENV === "DEV"
         ? ["query","error","warn"]
-        : ["error"],
+        : [],
 })
 
 
@@ -36,8 +36,8 @@ const connectDB = async () => {
     try{
       await prisma.$connect();
       console.log("DB connected successfully.")
-    } catch(error) {
-      console.error(`failed to connect. error is ${error.message}`)
+    } catch {
+      console.error("Could not connect to PostgreSQL. Check the database configuration.");
       process.exit(1);
     }
 };

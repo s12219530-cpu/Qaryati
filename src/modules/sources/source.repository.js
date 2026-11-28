@@ -1,7 +1,7 @@
 import { prisma } from "../../config/db.js";
 import { toPrismaPage } from "../../utils/pagination.js";
 
-// Every relation that cites a source; used to block deleting cited sources.
+// Per-field citation counts exposed by the source detail endpoint.
 const USAGE_COUNT = {
   _count: {
     select: {
@@ -9,6 +9,8 @@ const USAGE_COUNT = {
       historicalEvents: true,
       landmarks: true,
       heritageItems: true,
+      villageNameOrigins: true,
+      villageHistoricalOverviews: true,
     },
   },
 };

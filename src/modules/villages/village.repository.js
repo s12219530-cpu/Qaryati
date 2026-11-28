@@ -80,6 +80,15 @@ const findPage = async (
 const findById = (id, db = prisma) =>
   db.village.findUnique({ where: { id } });
 
+// Lock the record before reading the state used for validation and auditing.
+const findByIdForUpdate = async (id, db) => {
+  const rows = await db.$queryRaw`SELECT id FROM "Village" WHERE id = ${id} FOR UPDATE`;
+  return rows.length ? findById(id, db) : null;
+};
+
+const findCitationSources = (ids, db) =>
+  db.source.findMany({ where: { id: { in: ids } }, select: { id: true } });
+
 const findApprovedById = (id) =>
   prisma.village.findUnique({
     where: { id, status: "APPROVED" },
@@ -158,6 +167,8 @@ const reviewPending = async (id, reviewData, db = prisma) => {
 export {
   findPage,
   findById,
+  findByIdForUpdate,
+  findCitationSources,
   findApprovedById,
   findNearby,
   governorateExists,
