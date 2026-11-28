@@ -3,7 +3,9 @@
 
 Qaryati is an API backend for organizing structured information about Palestinian villages. It is an Advanced Software Engineering course project for Fall 2026, built with Node.js, Express 5, PostgreSQL, Prisma 7, and Zod.
 
-The village module supports listing, retrieving, creating, updating, and deleting villages. The database also models population history, alternative names, landmarks, heritage, agriculture, economic activities, facilities, sources, users, and audit logs. REST APIs are implemented for authentication, village moderation, sources, audit logs, population records, agricultural products, and economic activities. Other modeled resources (such as alternative names, landmarks, heritage, and facilities) still need API coverage.
+REST APIs are implemented for authentication, village moderation, sources, audit logs, population records, agriculture, economy, alternative names, historical events, heritage, landmarks, facilities, governorate reads, and geocoding. Village search includes alternative names; nearby-village retrieval uses parameterized raw SQL.
+
+See [requirements status](docs/requirements-status.md) for implemented features and remaining submission work, and [verification results](docs/verification-results.md) for the checks performed on 28 November 2026 and their limits.
 
 ## Project structure
 
@@ -28,10 +30,17 @@ src/
     ├── villages/          villages + submission/approval workflow
     ├── population/
     ├── agriculture/
-    └── economy/
+    ├── economy/
+    ├── alternativeNames/
+    ├── historicalEvents/
+    ├── heritage/
+    ├── landmarks/
+    ├── facilities/
+    ├── governorates/      read-only reference data
+    └── geocoding/         external location lookup
 ```
 
-Every module has the same five files: `*.routes.js`, `*.controller.js`, `*.service.js`, `*.repository.js`, `*.validation.js`.
+Database-backed modules use routes, controllers, services, repositories, and validation. Geocoding calls its external provider from a service and does not have a database repository.
 
 ```text
 HTTP request → routes (auth + validation) → controller → service → repository → Prisma → PostgreSQL
@@ -85,7 +94,7 @@ Use Node.js 22.12 or later in the 22.x release line, or Node.js 24 or later, npm
    npx prisma migrate deploy --config prisma7.config.ts
    ```
 
-   Confirm that `DATABASE_URL` points to the intended database before applying migrations. There is no seed script yet. Creating a village requires a governorate record already present in the database.
+   Confirm that `DATABASE_URL` points to the intended database before applying migrations. Creating a village requires an existing governorate. `npm run db:seed` generates synthetic development/load-test data and only accepts local database hosts; see [the performance setup](tests/performance/README.md) before using it. It refuses to seed a database that already has villages unless the destructive `--reset` option is explicitly supplied.
 
 6. Start the API:
 
@@ -143,7 +152,7 @@ docker compose exec backend npx prisma migrate deploy --config prisma7.config.ts
 
 The Docker image generates Prisma Client during build. You do not need to re-run `prisma generate` for ordinary startup. The migration command above executes **inside the backend container**, against the local database configured by Compose. Do **not** use `prisma migrate reset` or `docker compose down -v` on data you want to keep.
 
-The project does not currently include an automated seed script. A governorate must be inserted before creating a village that references it.
+`prisma/seed.js` can populate an isolated local development database with synthetic reference data and villages. A governorate must exist before creating a village that references it. Follow the seed instructions in [the performance setup](tests/performance/README.md); do not reset a database containing data you need.
 
 ### Verify the API
 
@@ -329,7 +338,7 @@ All errors share one format:
 npm test
 ```
 
-Tests use Node's built-in runner. They cover authentication on every protected route, role checks, validation, the error format, and how audit entries describe changes. They need no database.
+Tests use Node's built-in runner. The 28 November 2026 run passed all 54 tests. Coverage includes selected protected routes, role middleware, validation, structured errors, audit-change formatting, geographic calculations, and mocked geocoding failures/caching. These checks do not exercise every resource or prove real database transaction behavior. See [verification results](docs/verification-results.md).
 
 ## Performance
 
@@ -345,7 +354,7 @@ The bottleneck was village name search (`ILIKE '%term%'` can't use B-tree indexe
 
 ## Remaining course work
 
-Village search by alternative names, remaining resource APIs (alternative names, historical events, landmarks, heritage, facilities, governorates), raw SQL use cases, API documentation, ERD, ADRs, and load tests.
+The main domain APIs, alternative-name search, raw SQL nearby search, Docker setup, and read/write load-test artifacts are present. Outstanding submission work includes complete API documentation, an ERD, at least three ADRs, fuller database integration tests, and explicit policies for conflicting/incomplete data, logging, and security configuration. Municipal affiliation, village-history citations, and optional English names still need modeling decisions. The [requirements checklist](docs/requirements-status.md) prioritizes these gaps. The latest main-branch commit displayed a failing GitHub check during review; its cause still needs investigation.
 
 ## External API Integration — Geocoding
 
@@ -424,6 +433,6 @@ The integration includes automated tests covering:
 - Timeout and retry handling.
 - Invalid provider responses.
 
-The complete application test suite passed: **44 tests, 0 failures**.
+The complete application test suite passed on 28 November 2026: **54 tests, 0 failures**. Geocoding tests mock the provider; they do not contact the live service.
 
-The Express endpoint was also tested successfully using a real Nominatim request for Beita.
+An earlier manual check reported a successful real Nominatim request for Beita. That external check was not repeated during the 28 November review.
