@@ -22,6 +22,7 @@ const createVillageSchema = z.object({
   arabicName: z.string().trim().min(1),
   englishName: z.string().trim().min(1).nullable().optional(),
   governorateId: databaseId,
+  municipalityId: databaseId.nullable().optional(),
   nameOrigin: optionalText,
   locationDescription: optionalText,
   historicalOverview: optionalText,
@@ -45,6 +46,7 @@ const rejectVillageSchema = z.object({
 const villageListQuerySchema = z.object({
   search: z.string().trim().max(100).optional(),
   governorateId: positiveIntegerString().optional(),
+  municipalityId: positiveIntegerString().optional(),
   sortBy: z.enum(["id", "arabicName", "englishName", "createdAt"]).default("id"),
   sortOrder: z.enum(["asc", "desc"]).default("asc"),
   ...paginationQueryFields,

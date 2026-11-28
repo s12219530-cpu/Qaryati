@@ -264,12 +264,21 @@ Only approved villages are considered, and the origin is excluded. A village wit
 | `arabicName` | Non-empty string |
 | `englishName` | Optional non-empty string or `null` |
 | `governorateId` | Positive integer referencing an existing governorate |
+| `municipalityId` | Optional ID for a municipality in the same governorate, or `null` |
 | `nameOrigin`, `locationDescription`, `historicalOverview` | Text or `null` |
 | `latitude` / `longitude` | −90..90 / −180..180, or `null` |
 | `elevation` | Finite number or `null` |
 | `landArea` | Non-negative number or `null` |
 
 Unknown fields are rejected. Moderation fields (`status`, `submittedById`, reviewer data) cannot be set by clients and are hidden from public responses.
+
+### Municipalities and nearby cities
+
+List municipalities with `GET /api/v1/municipalities?governorateId=1` and cities with `GET /api/v1/cities`. Both catalogs support list and detail reads and let editors and administrators register entries. A village can set `municipalityId` when submitted or updated. Village lists can filter by that ID. If an editor changes the governorate, the same request must clear an incompatible affiliation with `municipalityId: null` or select a municipality in the new governorate.
+
+`GET /api/v1/villages/:villageId/nearby-cities` lists curated city links for an approved village. Editors and administrators can POST a `cityId` and optional `note` to the same route. Administrators can remove a link with `DELETE /api/v1/villages/:villageId/nearby-cities/:cityId`. A city may be linked across governorate boundaries. The existing `/nearby` route searches villages by distance independently.
+
+The migration keeps existing affiliations empty. Add reference entries from verified data before assigning municipalities or linking cities. See the [API reference](docs/openapi.json) for schemas and examples.
 
 ## Sources API
 
@@ -348,7 +357,7 @@ The bottleneck was village name search (`ILIKE '%term%'` can't use B-tree indexe
 
 The [documentation index](docs/README.md) links the OpenAPI reference, architecture diagram and component guide, database ERD, three ADRs, and performance evidence.
 
-Remaining implementation work includes fuller database integration tests, policies for conflicting or incomplete data, logging and security configuration, municipal affiliation, and village-history citations.
+Remaining implementation work includes fuller database integration tests, policies for conflicting or incomplete data, logging and security configuration, and village-history citations.
 
 ## External API Integration — Geocoding
 

@@ -31,9 +31,21 @@ const inTransaction = async (work) => {
   }
 };
 
-const requireGovernorate = async (governorateId) => {
-  if (!(await villageRepository.governorateExists(governorateId))) {
+const requireGovernorate = async (governorateId, db) => {
+  if (!(await villageRepository.governorateExists(governorateId, db))) {
     throw AppError.notFound("Governorate not found");
+  }
+};
+
+const requireMunicipalityInGovernorate = async (municipalityId, governorateId, db) => {
+  if (municipalityId == null) return;
+  const municipality = await villageRepository.findMunicipalityGovernorate(municipalityId, db);
+  if (!municipality) throw AppError.notFound("Municipality not found");
+  if (municipality.governorateId !== governorateId) {
+    throw AppError.conflict(
+      "MUNICIPALITY_GOVERNORATE_MISMATCH",
+      "Municipality must belong to the village's governorate"
+    );
   }
 };
 
@@ -106,10 +118,10 @@ const getNearbyVillages = async (id, { radiusKm, limit }) => {
 
 // ---------- Writes ----------
 
-const submitVillage = async (data, submitterId) => {
-  await requireGovernorate(data.governorateId);
-
-  return inTransaction(async (tx) => {
+const submitVillage = (data, submitterId) =>
+  inTransaction(async (tx) => {
+    await requireGovernorate(data.governorateId, tx);
+    await requireMunicipalityInGovernorate(data.municipalityId, data.governorateId, tx);
     const village = await villageRepository.create(
       { ...data, status: "PENDING", submittedById: submitterId },
       tx
@@ -124,16 +136,21 @@ const submitVillage = async (data, submitterId) => {
 
     return village;
   });
-};
 
-const updateVillage = async (id, data, actorId) => {
-  if (data.governorateId !== undefined) {
-    await requireGovernorate(data.governorateId);
-  }
-
-  return inTransaction(async (tx) => {
+const updateVillage = (id, data, actorId) =>
+  inTransaction(async (tx) => {
     const before = await villageRepository.findById(id, tx);
     if (!before) throw villageNotFound();
+
+    if (data.governorateId !== undefined) {
+      await requireGovernorate(data.governorateId, tx);
+    }
+    if (data.municipalityId !== undefined || data.governorateId !== undefined) {
+      const municipalityId = data.municipalityId === undefined
+        ? before.municipalityId
+        : data.municipalityId;
+      await requireMunicipalityInGovernorate(municipalityId, data.governorateId ?? before.governorateId, tx);
+    }
 
     const village = await villageRepository.update(id, data, tx);
 
@@ -147,7 +164,6 @@ const updateVillage = async (id, data, actorId) => {
 
     return village;
   });
-};
 
 const deleteVillage = (id, actorId) =>
   inTransaction(async (tx) => {
@@ -158,7 +174,7 @@ const deleteVillage = (id, actorId) =>
       action: AuditAction.DELETE,
       entityType: ENTITY,
       before,
-      description: "Cascades to the village's population, agriculture, and economy records",
+      description: "Cascades to village subresources, including nearby-city links",
     });
   });
 
