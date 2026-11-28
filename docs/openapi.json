@@ -3,7 +3,7 @@
   "info": {
     "title": "Qaryati API",
     "version": "1.0.0",
-    "description": "Palestinian Villages Knowledge Platform. Register or log in and send the returned accessToken as Authorization: Bearer <token> on protected requests. x-roles lists allowed roles. Domain examples are illustrative."
+    "description": "Palestinian Villages Knowledge Platform. Register or log in and send the returned accessToken as Authorization: Bearer <token> on protected requests. x-roles lists allowed roles. Domain examples are illustrative. Responses include a server-generated X-Request-Id for support and log correlation."
   },
   "servers": [
     {"url":"http://localhost:3000","description":"Local Node.js server"},
@@ -179,7 +179,7 @@
         "tags": ["Villages"],
         "summary": "Submit a village for review",
         "operationId": "submitVillage",
-        "description": "Creates a PENDING village. The governorate must exist. An unknown English name can be omitted or set to null.",
+        "description": "Creates a PENDING village. The governorate must exist. An unknown English name can be omitted or set to null. Naming origins and historical overviews may cite existing sources.",
         "security": [{"bearerAuth":[]}],
         "x-roles": ["VIEWER","EDITOR","ADMIN"],
         "requestBody": {
@@ -348,7 +348,7 @@
         "tags": ["Villages"],
         "summary": "Update village fields",
         "operationId": "updateVillage",
-        "description": "Omitted fields are unchanged. Set englishName to null to clear it. Moderation fields are controlled by the review endpoints. When changing governorate, supply a matching municipality or clear municipalityId in the same request.",
+        "description": "Omitted fields are unchanged. Set englishName to null to clear it. Moderation fields are controlled by the review endpoints. When changing governorate, supply a matching municipality or clear municipalityId in the same request. Send null for a citation to detach it. If you clear cited text, clear its citation in the same request.",
         "security": [{"bearerAuth":[]}],
         "x-roles": ["EDITOR","ADMIN"],
         "requestBody": {
@@ -2110,13 +2110,11 @@
           "403": {"$ref":"#/components/responses/Forbidden"},
           "404": {"$ref":"#/components/responses/NotFound"},
           "409": {
-            "description": "At least one record cites this source.",
+            "description": "PostgreSQL prevents deletion while any record cites the source.",
             "content": {
               "application/json": {
                 "schema": {"$ref":"#/components/schemas/Error"},
-                "example": {
-                  "error": {"code":"SOURCE_IN_USE","message":"Source is cited by 1 record(s); update those records first"}
-                }
+                "example": {"error":{"code":"SOURCE_IN_USE","message":"Source has citations; update those records first"}}
               }
             }
           },
@@ -2895,7 +2893,9 @@
           "governorateId",
           "createdAt",
           "updatedAt",
-          "municipalityId"
+          "municipalityId",
+          "nameOriginSourceId",
+          "historicalOverviewSourceId"
         ],
         "properties": {
           "id": {"type":"integer","minimum":1,"maximum":2147483647},
@@ -2917,6 +2917,20 @@
             "maximum": 2147483647,
             "nullable": true,
             "description": "Optional affiliation in the same governorate. Null clears affiliation on PATCH."
+          },
+          "nameOriginSourceId": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647,
+            "nullable": true,
+            "description": "Naming-origin citation. A source ID requires nonblank nameOrigin text."
+          },
+          "historicalOverviewSourceId": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647,
+            "nullable": true,
+            "description": "Historical-overview citation. A source ID requires nonblank historicalOverview text."
           }
         }
       },
@@ -2941,7 +2955,9 @@
           "rejectionReason",
           "createdAt",
           "updatedAt",
-          "municipalityId"
+          "municipalityId",
+          "nameOriginSourceId",
+          "historicalOverviewSourceId"
         ],
         "properties": {
           "id": {"type":"integer","minimum":1,"maximum":2147483647},
@@ -2968,6 +2984,20 @@
             "maximum": 2147483647,
             "nullable": true,
             "description": "Optional affiliation in the same governorate. Null clears affiliation on PATCH."
+          },
+          "nameOriginSourceId": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647,
+            "nullable": true,
+            "description": "Naming-origin citation. A source ID requires nonblank nameOrigin text."
+          },
+          "historicalOverviewSourceId": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647,
+            "nullable": true,
+            "description": "Historical-overview citation. A source ID requires nonblank historicalOverview text."
           }
         }
       },
@@ -3006,13 +3036,23 @@
           "updatedAt": {"type":"string","format":"date-time"},
           "usage": {
             "type": "object",
-            "required": ["populationRecords","historicalEvents","landmarks","heritageItems","total"],
+            "required": [
+              "populationRecords",
+              "historicalEvents",
+              "landmarks",
+              "heritageItems",
+              "total",
+              "villageNameOrigins",
+              "villageHistoricalOverviews"
+            ],
             "properties": {
               "populationRecords": {"type":"integer","minimum":0},
               "historicalEvents": {"type":"integer","minimum":0},
               "landmarks": {"type":"integer","minimum":0},
               "heritageItems": {"type":"integer","minimum":0},
-              "total": {"type":"integer","minimum":0}
+              "total": {"type":"integer","minimum":0,"description":"Total citation count across all fields and resources."},
+              "villageNameOrigins": {"type":"integer","minimum":0},
+              "villageHistoricalOverviews": {"type":"integer","minimum":0}
             }
           }
         }
@@ -3182,6 +3222,20 @@
             "maximum": 2147483647,
             "nullable": true,
             "description": "Optional affiliation in the same governorate. Null clears affiliation on PATCH."
+          },
+          "nameOriginSourceId": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647,
+            "nullable": true,
+            "description": "Naming-origin citation. A source ID requires nonblank nameOrigin text."
+          },
+          "historicalOverviewSourceId": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647,
+            "nullable": true,
+            "description": "Historical-overview citation. A source ID requires nonblank historicalOverview text."
           }
         },
         "required": ["arabicName","governorateId"],
@@ -3206,6 +3260,20 @@
             "maximum": 2147483647,
             "nullable": true,
             "description": "Optional affiliation in the same governorate. Null clears affiliation on PATCH."
+          },
+          "nameOriginSourceId": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647,
+            "nullable": true,
+            "description": "Naming-origin citation. A source ID requires nonblank nameOrigin text."
+          },
+          "historicalOverviewSourceId": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647,
+            "nullable": true,
+            "description": "Historical-overview citation. A source ID requires nonblank historicalOverview text."
           }
         },
         "additionalProperties": false,

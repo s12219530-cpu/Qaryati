@@ -266,6 +266,7 @@ Only approved villages are considered, and the origin is excluded. A village wit
 | `governorateId` | Positive integer referencing an existing governorate |
 | `municipalityId` | Optional ID for a municipality in the same governorate, or `null` |
 | `nameOrigin`, `locationDescription`, `historicalOverview` | Text or `null` |
+| `nameOriginSourceId`, `historicalOverviewSourceId` | Optional positive source IDs or `null`. A cited field must contain nonblank text. |
 | `latitude` / `longitude` | −90..90 / −180..180, or `null` |
 | `elevation` | Finite number or `null` |
 | `landArea` | Non-negative number or `null` |
@@ -294,7 +295,7 @@ Sources record where historical and population data comes from. Population recor
 
 Fields: `title` (required), `author`, `publisher`, `url` (http or https), `publicationYear` (not in the future), `notes`.
 
-A cited source can't be deleted, because that would silently remove the provenance from the records that cite it. Re-point or remove those records first.
+Village naming origins and historical overviews can cite separate sources. Edit either citation with the matching source ID field. Send `null` to clear a citation. When clearing the cited text, clear its citation in the same request. Existing uncited records remain valid. Source detail reports the counts by field and in total. PostgreSQL blocks deleting any source that still has a citation, and the API returns `409 SOURCE_IN_USE`. Clear or replace the citations first.
 
 ## Audit log
 
@@ -339,6 +340,8 @@ All errors share one format:
 npm test
 ```
 
+GitHub Actions also runs the database integration suite against disposable PostgreSQL. To run it locally, create a disposable database named `qaryati_integration` on loopback. Set `QARYATI_INTEGRATION_URL` to its connection URL, use that URL as `DATABASE_URL` when applying the Prisma migrations, then run `npm test`. The suite creates test records in that database. Keep it separate from shared development and deployed databases.
+
 Tests use Node's built-in runner. They cover authentication on every protected route, role checks, validation, the error format, and how audit entries describe changes. They need no database.
 
 ## Performance
@@ -357,7 +360,7 @@ The bottleneck was village name search (`ILIKE '%term%'` can't use B-tree indexe
 
 The [documentation index](docs/README.md) links the OpenAPI reference, architecture diagram and component guide, database ERD, three ADRs, and performance evidence.
 
-Remaining implementation work includes fuller database integration tests, policies for conflicting or incomplete data, logging and security configuration, and village-history citations.
+The submission includes village-level citations and database integration coverage. The architecture guide documents operational controls still needed for a public deployment.
 
 ## External API Integration — Geocoding
 
