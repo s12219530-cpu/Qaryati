@@ -1,13 +1,14 @@
 import * as economyService from "./economy.service.js";
+import { logUnexpectedError } from "../../middleware/requestContext.js";
 
 const handleError = (res, error) => {
   if (!error.status) {
-    console.error("Economic activity error:", error);
+    logUnexpectedError(res, error);
   }
 
   return res.status(error.status || 500).json({
     error: {
-      code: error.code || "INTERNAL_SERVER_ERROR",
+      code: error.status ? error.code : "INTERNAL_SERVER_ERROR",
       message: error.status
         ? error.message
         : "Internal server error",

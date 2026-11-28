@@ -1,8 +1,9 @@
 import * as agricultureService from "./agriculture.service.js";
+import { logUnexpectedError } from "../../middleware/requestContext.js";
 
 const handleError = (res, error) => {
   if (!error.status) {
-    console.error("Agriculture operation failed:", error);
+    logUnexpectedError(res, error);
   }
 
   return res.status(error.status || 500).json({

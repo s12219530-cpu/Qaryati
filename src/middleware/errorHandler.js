@@ -1,4 +1,5 @@
 import { AppError } from "../utils/AppError.js";
+import { logUnexpectedError } from "./requestContext.js";
 
 const sendError = (res, status, code, message, details) =>
   res.status(status).json({
@@ -11,6 +12,7 @@ const notFoundHandler = (req, res) =>
 // Express recognises error handlers by their four parameters.
 // eslint-disable-next-line no-unused-vars
 const errorHandler = (error, req, res, next) => {
+  if (res.headersSent) return next(error);
   if (error instanceof AppError) {
     return sendError(res, error.status, error.code, error.message, error.details);
   }
@@ -23,7 +25,7 @@ const errorHandler = (error, req, res, next) => {
     return sendError(res, 413, "PAYLOAD_TOO_LARGE", "Request body is too large");
   }
 
-  console.error("Unhandled error:", error);
+  logUnexpectedError(res, error);
   return sendError(res, 500, "INTERNAL_SERVER_ERROR", "Internal server error");
 };
 

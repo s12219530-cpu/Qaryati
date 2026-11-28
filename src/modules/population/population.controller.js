@@ -1,8 +1,9 @@
 import * as populationService from "./population.service.js";
+import { logUnexpectedError } from "../../middleware/requestContext.js";
 
 const handleError = (res, error) => {
   if (!error.status) {
-    console.error("Population operation failed:", error);
+    logUnexpectedError(res, error);
   }
 
   return res.status(error.status || 500).json({
