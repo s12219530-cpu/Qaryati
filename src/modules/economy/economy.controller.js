@@ -1,107 +1,56 @@
-import * as economyService from "./economy.service.js";
-import { logUnexpectedError } from "../../middleware/requestContext.js";
+import * as service from "./economy.service.js";
 
-const handleError = (res, error) => {
-  if (!error.status) {
-    logUnexpectedError(res, error);
-  }
-
-  return res.status(error.status || 500).json({
-    error: {
-      code: error.status ? error.code : "INTERNAL_SERVER_ERROR",
-      message: error.status
-        ? error.message
-        : "Internal server error",
-    },
-  });
-};
+// Express 5 forwards rejected promises to the shared error handler,
+// so handlers contain no try/catch and errors share one response format.
 
 const getEconomicActivities = async (req, res) => {
-  try {
-    const villageId = Number(req.params.villageId);
+  const { villageId } = req.validated.params;
+  const items = await service.getEconomicActivities(villageId);
 
-    const activities =
-      await economyService.getEconomicActivities(villageId);
-
-    return res.status(200).json({ data: activities });
-  } catch (error) {
-    return handleError(res, error);
-  }
+  return res.json({ data: items });
 };
 
 const getEconomicActivity = async (req, res) => {
-  try {
-    const villageId = Number(req.params.villageId);
-    const activityId = Number(req.params.activityId);
+  const { villageId, activityId } = req.validated.params;
+  const item = await service.getEconomicActivity(villageId, activityId);
 
-    const activity = await economyService.getEconomicActivity(
-      villageId,
-      activityId
-    );
-
-    return res.status(200).json({ data: activity });
-  } catch (error) {
-    return handleError(res, error);
-  }
+  return res.json({ data: item });
 };
 
 const createEconomicActivity = async (req, res) => {
-  try {
-    const villageId = Number(req.params.villageId);
+  const { villageId } = req.validated.params;
+  const item = await service.createEconomicActivity(
+    villageId,
+    req.validated.body,
+    req.user.id,
+  );
 
-    const activity = await economyService.createEconomicActivity(
-      villageId,
-      req.body,
-      req.user.id
-    );
-
-    return res
-      .location(
-        `/api/v1/villages/${villageId}/economy/${activity.id}`
-      )
-      .status(201)
-      .json({ data: activity });
-  } catch (error) {
-    return handleError(res, error);
-  }
+  return res
+    .location(`${req.baseUrl}/${item.id}`)
+    .status(201)
+    .json({ data: item });
 };
 
 const updateEconomicActivity = async (req, res) => {
-  try {
-    const villageId = Number(req.params.villageId);
-    const activityId = Number(req.params.activityId);
+  const { villageId, activityId } = req.validated.params;
+  const item = await service.updateEconomicActivity(
+    villageId,
+    activityId,
+    req.validated.body,
+    req.user.id,
+  );
 
-    const activity = await economyService.updateEconomicActivity(
-      villageId,
-      activityId,
-      req.body,
-      req.user.id
-    );
-
-    return res.status(200).json({ data: activity });
-  } catch (error) {
-    return handleError(res, error);
-  }
+  return res.json({ data: item });
 };
 
 const deleteEconomicActivity = async (req, res) => {
-  try {
-    const villageId = Number(req.params.villageId);
-    const activityId = Number(req.params.activityId);
+  const { villageId, activityId } = req.validated.params;
+  await service.deleteEconomicActivity(villageId, activityId, req.user.id);
 
-    await economyService.deleteEconomicActivity(
-      villageId,
-      activityId,
-      req.user.id
-    );
-
-    return res.status(200).json({
-      message: "Economic activity deleted successfully",
-      data: { id: activityId },
-    });
-  } catch (error) {
-    return handleError(res, error);
-  }
+  return res.json({
+    message: "Economic activity deleted successfully",
+    data: { id: activityId },
+  });
 };
 
 export {

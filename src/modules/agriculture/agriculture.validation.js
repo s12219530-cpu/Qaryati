@@ -1,6 +1,13 @@
 import { z } from "zod";
+import { positiveIntegerString } from "../../utils/pagination.js";
 
-const databaseId = z.number().int().positive().max(2147483647);
+const villageParams = z.object({
+  villageId: positiveIntegerString(),
+});
+
+const productParams = villageParams.extend({
+  productId: positiveIntegerString(),
+});
 
 const createAgricultureSchema = z.object({
   name: z.string().trim().min(1).max(200),
@@ -14,48 +21,9 @@ const updateAgricultureSchema = createAgricultureSchema
     { message: "At least one field is required" }
   );
 
-const validateBody = (schema) => (req, res, next) => {
-  const result = schema.safeParse(req.body);
-
-  if (!result.success) {
-    return res.status(400).json({
-      error: {
-        code: "VALIDATION_ERROR",
-        message: "Invalid agricultural product data",
-        details: result.error.issues,
-      },
-    });
-  }
-
-  req.body = result.data;
-  next();
-};
-
-const validateIds = (req, res, next) => {
-  for (const field of ["villageId", "productId"]) {
-    const value = req.params[field];
-
-    if (value === undefined) continue;
-
-    if (
-      !/^[1-9]\d*$/.test(value) ||
-      !databaseId.safeParse(Number(value)).success
-    ) {
-      return res.status(400).json({
-        error: {
-          code: "VALIDATION_ERROR",
-          message: `Invalid ${field}`,
-        },
-      });
-    }
-  }
-
-  next();
-};
-
 export {
+  villageParams,
+  productParams,
   createAgricultureSchema,
   updateAgricultureSchema,
-  validateBody,
-  validateIds,
 };

@@ -1,28 +1,17 @@
 import * as agricultureRepository from "./agriculture.repository.js";
 import * as auditService from "../audit/audit.service.js";
 import { withTransaction } from "../../config/db.js";
-
-const createError = (status, code, message) => {
-  const error = new Error(message);
-  error.status = status;
-  error.code = code;
-  return error;
-};
+import { AppError } from "../../utils/AppError.js";
 
 const handleWriteError = (error) => {
   if (error.code === "P2025") {
-    throw createError(
-      404,
-      "NOT_FOUND",
-      "Agricultural product not found"
-    );
+    throw AppError.notFound("Agricultural product not found");
   }
 
   if (error.code === "P2003") {
-    throw createError(
-      409,
+    throw AppError.conflict(
       "FOREIGN_KEY_CONFLICT",
-      "Related village changed or no longer exists"
+      "Related village changed or no longer exists",
     );
   }
 
@@ -35,7 +24,7 @@ const requireVillage = async (villageId) => {
   );
 
   if (!village) {
-    throw createError(404, "NOT_FOUND", "Village not found");
+    throw AppError.notFound("Village not found");
   }
 };
 
@@ -54,11 +43,7 @@ const getAgriculturalProduct = async (villageId, productId) => {
   );
 
   if (!product) {
-    throw createError(
-      404,
-      "NOT_FOUND",
-      "Agricultural product not found"
-    );
+    throw AppError.notFound("Agricultural product not found");
   }
 
   return product;

@@ -1,108 +1,56 @@
-import * as agricultureService from "./agriculture.service.js";
-import { logUnexpectedError } from "../../middleware/requestContext.js";
+import * as service from "./agriculture.service.js";
 
-const handleError = (res, error) => {
-  if (!error.status) {
-    logUnexpectedError(res, error);
-  }
-
-  return res.status(error.status || 500).json({
-    error: {
-      code: error.status ? error.code : "INTERNAL_SERVER_ERROR",
-      message: error.status
-        ? error.message
-        : "Internal server error",
-    },
-  });
-};
+// Express 5 forwards rejected promises to the shared error handler,
+// so handlers contain no try/catch and errors share one response format.
 
 const getAgriculturalProducts = async (req, res) => {
-  try {
-    const villageId = Number(req.params.villageId);
+  const { villageId } = req.validated.params;
+  const items = await service.getAgriculturalProducts(villageId);
 
-    const products = await agricultureService.getAgriculturalProducts(
-      villageId
-    );
-
-    return res.status(200).json({ data: products });
-  } catch (error) {
-    return handleError(res, error);
-  }
+  return res.json({ data: items });
 };
 
 const getAgriculturalProduct = async (req, res) => {
-  try {
-    const villageId = Number(req.params.villageId);
-    const productId = Number(req.params.productId);
+  const { villageId, productId } = req.validated.params;
+  const item = await service.getAgriculturalProduct(villageId, productId);
 
-    const product = await agricultureService.getAgriculturalProduct(
-      villageId,
-      productId
-    );
-
-    return res.status(200).json({ data: product });
-  } catch (error) {
-    return handleError(res, error);
-  }
+  return res.json({ data: item });
 };
 
 const createAgriculturalProduct = async (req, res) => {
-  try {
-    const villageId = Number(req.params.villageId);
+  const { villageId } = req.validated.params;
+  const item = await service.createAgriculturalProduct(
+    villageId,
+    req.validated.body,
+    req.user.id,
+  );
 
-    const product = await agricultureService.createAgriculturalProduct(
-      villageId,
-      req.body,
-      req.user.id
-    );
-
-    return res
-      .location(
-        `/api/v1/villages/${villageId}/agriculture/${product.id}`
-      )
-      .status(201)
-      .json({ data: product });
-  } catch (error) {
-    return handleError(res, error);
-  }
+  return res
+    .location(`${req.baseUrl}/${item.id}`)
+    .status(201)
+    .json({ data: item });
 };
 
 const updateAgriculturalProduct = async (req, res) => {
-  try {
-    const villageId = Number(req.params.villageId);
-    const productId = Number(req.params.productId);
+  const { villageId, productId } = req.validated.params;
+  const item = await service.updateAgriculturalProduct(
+    villageId,
+    productId,
+    req.validated.body,
+    req.user.id,
+  );
 
-    const product = await agricultureService.updateAgriculturalProduct(
-      villageId,
-      productId,
-      req.body,
-      req.user.id
-    );
-
-    return res.status(200).json({ data: product });
-  } catch (error) {
-    return handleError(res, error);
-  }
+  return res.json({ data: item });
 };
 
 const deleteAgriculturalProduct = async (req, res) => {
-  try {
-    const villageId = Number(req.params.villageId);
-    const productId = Number(req.params.productId);
+  const { villageId, productId } = req.validated.params;
+  await service.deleteAgriculturalProduct(villageId, productId, req.user.id);
 
-    await agricultureService.deleteAgriculturalProduct(
-      villageId,
-      productId,
-      req.user.id
-    );
-
-    return res.status(200).json({
-      message: "Agricultural product deleted successfully",
-      data: { id: productId },
-    });
-  } catch (error) {
-    return handleError(res, error);
-  }
+  return res.json({
+    message: "Agricultural product deleted successfully",
+    data: { id: productId },
+  });
 };
 
 export {
