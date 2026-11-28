@@ -49,6 +49,29 @@ const requireMunicipalityInGovernorate = async (municipalityId, governorateId, d
   }
 };
 
+const citationFields = ["nameOrigin", "historicalOverview"];
+
+const validateCitations = async (before, changes, db) => {
+  const ids = new Set();
+
+  for (const field of citationFields) {
+    const sourceField = field + "SourceId";
+    if (changes[field] === undefined && changes[sourceField] === undefined) continue;
+
+    const sourceId = changes[sourceField] === undefined ? before[sourceField] : changes[sourceField];
+    if (sourceId == null) continue;
+    const value = changes[field] === undefined ? before[field] : changes[field];
+    if (!value?.trim()) {
+      throw AppError.badRequest(field + " must contain text when a source is attached");
+    }
+    ids.add(sourceId);
+  }
+
+  if (ids.size && (await villageRepository.findCitationSources([...ids], db)).length !== ids.size) {
+    throw AppError.notFound("Citation source not found");
+  }
+};
+
 const paginate = async (query, options) => {
   const { villages, total } = await villageRepository.findPage(query, options);
 
@@ -122,6 +145,7 @@ const submitVillage = (data, submitterId) =>
   inTransaction(async (tx) => {
     await requireGovernorate(data.governorateId, tx);
     await requireMunicipalityInGovernorate(data.municipalityId, data.governorateId, tx);
+    await validateCitations({}, data, tx);
     const village = await villageRepository.create(
       { ...data, status: "PENDING", submittedById: submitterId },
       tx
@@ -139,7 +163,7 @@ const submitVillage = (data, submitterId) =>
 
 const updateVillage = (id, data, actorId) =>
   inTransaction(async (tx) => {
-    const before = await villageRepository.findById(id, tx);
+    const before = await villageRepository.findByIdForUpdate(id, tx);
     if (!before) throw villageNotFound();
 
     if (data.governorateId !== undefined) {
@@ -152,6 +176,7 @@ const updateVillage = (id, data, actorId) =>
       await requireMunicipalityInGovernorate(municipalityId, data.governorateId ?? before.governorateId, tx);
     }
 
+    await validateCitations(before, data, tx);
     const village = await villageRepository.update(id, data, tx);
 
     await auditService.record(tx, {

@@ -32,12 +32,16 @@ model Village {
   arabicName           String
   englishName          String?
   nameOrigin           String?
+  nameOriginSourceId   Int?
+  nameOriginSource     Source? @relation("VillageNameOriginSource", fields: [nameOriginSourceId], references: [id], onDelete: Restrict)
   locationDescription  String?
   latitude             Decimal?
   longitude            Decimal?
   elevation            Float?
   landArea             Float?
   historicalOverview   String?
+  historicalOverviewSourceId Int?
+  historicalOverviewSource   Source? @relation("VillageHistoricalOverviewSource", fields: [historicalOverviewSourceId], references: [id], onDelete: Restrict)
 
   governorateId        Int
   governorate          Governorate @relation(fields: [governorateId], references: [id])
@@ -69,6 +73,8 @@ model Village {
 
   @@index([governorateId])
   @@index([municipalityId, governorateId])
+  @@index([nameOriginSourceId])
+  @@index([historicalOverviewSourceId])
   @@index([arabicName])
   @@index([englishName])
   @@index([status])
@@ -156,7 +162,7 @@ model PopulationRecord {
   village    Village  @relation(fields: [villageId], references: [id], onDelete: Cascade)
 
   sourceId   Int?
-  source     Source?  @relation(fields: [sourceId], references: [id], onDelete: SetNull)
+  source     Source?  @relation(fields: [sourceId], references: [id], onDelete: Restrict)
 
   createdAt  DateTime @default(now())
   updatedAt  DateTime @updatedAt
@@ -164,6 +170,7 @@ model PopulationRecord {
   @@unique([villageId, year])
   @@index([villageId])
   @@index([year])
+  @@index([sourceId])
 }
 
 // ======================================================
@@ -181,12 +188,13 @@ model HistoricalEvent {
   village     Village  @relation(fields: [villageId], references: [id], onDelete: Cascade)
 
   sourceId    Int?
-  source      Source?  @relation(fields: [sourceId], references: [id], onDelete: SetNull)
+  source      Source?  @relation(fields: [sourceId], references: [id], onDelete: Restrict)
 
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
   @@index([villageId])
+  @@index([sourceId])
 }
 
 // ======================================================
@@ -205,12 +213,13 @@ model Landmark {
   village     Village  @relation(fields: [villageId], references: [id], onDelete: Cascade)
 
   sourceId    Int?
-  source      Source?  @relation(fields: [sourceId], references: [id], onDelete: SetNull)
+  source      Source?  @relation(fields: [sourceId], references: [id], onDelete: Restrict)
 
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
   @@index([villageId])
+  @@index([sourceId])
 }
 
 // ======================================================
@@ -227,12 +236,13 @@ model HeritageItem {
   village     Village  @relation(fields: [villageId], references: [id], onDelete: Cascade)
 
   sourceId    Int?
-  source      Source?  @relation(fields: [sourceId], references: [id], onDelete: SetNull)
+  source      Source?  @relation(fields: [sourceId], references: [id], onDelete: Restrict)
 
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
   @@index([villageId])
+  @@index([sourceId])
 }
 
 // ======================================================
@@ -308,6 +318,8 @@ model Source {
   historicalEvents  HistoricalEvent[]
   landmarks         Landmark[]
   heritageItems     HeritageItem[]
+  villageNameOrigins         Village[] @relation("VillageNameOriginSource")
+  villageHistoricalOverviews Village[] @relation("VillageHistoricalOverviewSource")
 
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt

@@ -64,30 +64,25 @@ const updateSource = (id, data, actorId) =>
     return source;
   });
 
-/**
- * A cited source is not deleted: removing it would silently strip the
- * provenance from population records, events, landmarks, and heritage items.
- * The usage check runs in the same transaction as the delete.
- */
-const deleteSource = (id, actorId) =>
-  withTransaction(async (tx) => {
-    const { usage } = await findWithUsage(id, tx);
-
-    if (usage.total > 0) {
-      throw AppError.conflict(
-        "SOURCE_IN_USE",
-        `Source is cited by ${usage.total} record(s); update those records first`
-      );
-    }
-
-    const before = await sourceRepository.remove(id, tx);
-
-    await auditService.record(tx, {
-      actorId,
-      action: AuditAction.DELETE,
-      entityType: ENTITY,
-      before,
+const deleteSource = async (id, actorId) => {
+  try {
+    await withTransaction(async (tx) => {
+      const before = await sourceRepository.remove(id, tx);
+      await auditService.record(tx, {
+        actorId,
+        action: AuditAction.DELETE,
+        entityType: ENTITY,
+        before,
+      });
     });
-  });
+  } catch (error) {
+    // The database enforces retention even when a citation is created concurrently.
+    if (error.code === "P2003") {
+      throw AppError.conflict("SOURCE_IN_USE", "Source has citations; update those records first");
+    }
+    if (error.code === "P2025") throw sourceNotFound();
+    throw error;
+  }
+};
 
 export { listSources, getSource, createSource, updateSource, deleteSource };
