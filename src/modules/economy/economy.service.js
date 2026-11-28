@@ -2,20 +2,12 @@ import * as economyRepository from "./economy.repository.js";
 import * as auditService from "../audit/audit.service.js";
 import { withTransaction } from "../../config/db.js";
 import { AppError } from "../../utils/AppError.js";
+import { translateDbError } from "../../utils/dbErrors.js";
 
 const handleWriteError = (error) => {
-  if (error.code === "P2025") {
-    throw AppError.notFound("Economic activity not found");
-  }
-
-  if (error.code === "P2003") {
-    throw AppError.conflict(
-      "FOREIGN_KEY_CONFLICT",
-      "Related data changed or prevents this operation",
-    );
-  }
-
-  throw error;
+  throw translateDbError(error, {
+    notFound: () => AppError.notFound("Economic activity not found"),
+  });
 };
 
 const requireVillage = async (villageId) => {

@@ -2,27 +2,16 @@ import * as populationRepository from "./population.repository.js";
 import * as auditService from "../audit/audit.service.js";
 import { withTransaction } from "../../config/db.js";
 import { AppError } from "../../utils/AppError.js";
+import { translateDbError } from "../../utils/dbErrors.js";
 
 const handleWriteError = (error) => {
-  if (error.code === "P2002") {
-    throw AppError.conflict(
+  throw translateDbError(error, {
+    duplicate: () => AppError.conflict(
       "DUPLICATE_RECORD",
       "A population record already exists for this village and year",
-    );
-  }
-
-  if (error.code === "P2025") {
-    throw AppError.notFound("Population record not found");
-  }
-
-  if (error.code === "P2003") {
-    throw AppError.conflict(
-      "FOREIGN_KEY_CONFLICT",
-      "Related village or source changed or no longer exists",
-    );
-  }
-
-  throw error;
+    ),
+    notFound: () => AppError.notFound("Population record not found"),
+  });
 };
 
 const requireVillage = async (villageId) => {

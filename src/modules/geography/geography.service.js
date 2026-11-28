@@ -1,6 +1,7 @@
 import { withTransaction } from "../../config/db.js";
 import { AuditAction, record } from "../audit/audit.service.js";
 import { AppError } from "../../utils/AppError.js";
+import { translateDbError } from "../../utils/dbErrors.js";
 import { buildPaginationMeta } from "../../utils/pagination.js";
 import * as repository from "./geography.repository.js";
 
@@ -11,12 +12,7 @@ const auditedWrite = async (work, { conflict, missing }) => {
   try {
     return await withTransaction(work);
   } catch (error) {
-    if (error.code === "P2002" && conflict) throw conflict();
-    if (error.code === "P2025" && missing) throw missing();
-    if (error.code === "P2003") {
-      throw AppError.conflict("FOREIGN_KEY_CONFLICT", "Related data changed or no longer exists");
-    }
-    throw error;
+    throw translateDbError(error, { duplicate: conflict, notFound: missing });
   }
 };
 

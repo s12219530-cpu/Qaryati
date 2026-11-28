@@ -2,6 +2,7 @@ import * as repository from "./alternativeName.repository.js";
 import { withTransaction } from "../../config/db.js";
 import { AuditAction, record } from "../audit/audit.service.js";
 import { AppError } from "../../utils/AppError.js";
+import { translateDbError } from "../../utils/dbErrors.js";
 import { buildPaginationMeta } from "../../utils/pagination.js";
 
 const ENTITY_TYPE = "AlternativeVillageName";
@@ -31,18 +32,9 @@ const writeName = async (villageId, work) => {
       return work(db);
     });
   } catch (error) {
-    if (error.code === "P2025") {
-      throw AppError.notFound("Alternative name not found");
-    }
-
-    if (error.code === "P2003") {
-      throw AppError.conflict(
-        "FOREIGN_KEY_CONFLICT",
-        "A related record changed or no longer exists",
-      );
-    }
-
-    throw error;
+    throw translateDbError(error, {
+      notFound: () => AppError.notFound("Alternative name not found"),
+    });
   }
 };
 

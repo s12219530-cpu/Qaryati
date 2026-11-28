@@ -3,6 +3,7 @@ import jwt from "jsonwebtoken";
 import * as authRepository from "./auth.repository.js";
 import { jwtConfig, passwordConfig } from "../../config/env.js";
 import { AppError } from "../../utils/AppError.js";
+import { translateDbError } from "../../utils/dbErrors.js";
 
 // Compared against when the email is unknown so that login takes the same
 // time whether or not the account exists (prevents user enumeration).
@@ -36,10 +37,10 @@ const register = async ({ name, email, password }) => {
     const user = await authRepository.create({ name, email, passwordHash });
     return buildSession(user);
   } catch (error) {
-    if (error.code === "P2002") {
-      throw AppError.conflict("EMAIL_TAKEN", "An account with this email already exists");
-    }
-    throw error;
+    throw translateDbError(error, {
+      duplicate: () =>
+        AppError.conflict("EMAIL_TAKEN", "An account with this email already exists"),
+    });
   }
 };
 
