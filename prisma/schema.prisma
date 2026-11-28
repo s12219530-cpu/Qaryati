@@ -28,7 +28,7 @@ model Governorate {
 model Village {
   id                   Int      @id @default(autoincrement())
   arabicName           String
-  englishName          String
+  englishName          String?
   nameOrigin           String?
   locationDescription  String?
   latitude             Decimal?

@@ -1,0 +1,1 @@
+ALTER TABLE "Village" ALTER COLUMN "englishName" DROP NOT NULL;

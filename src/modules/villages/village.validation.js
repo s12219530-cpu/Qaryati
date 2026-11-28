@@ -20,7 +20,7 @@ const villageIdParamsSchema = z.object({
 
 const createVillageSchema = z.object({
   arabicName: z.string().trim().min(1),
-  englishName: z.string().trim().min(1),
+  englishName: z.string().trim().min(1).nullable().optional(),
   governorateId: databaseId,
   nameOrigin: optionalText,
   locationDescription: optionalText,
