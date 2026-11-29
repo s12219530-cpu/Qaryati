@@ -1,7 +1,7 @@
 import "dotenv/config";
 import { PrismaClient } from "@prisma/client";
 import { PrismaPg } from "@prisma/adapter-pg";
-
+import { logger } from "../utils/logger.js";
 
 const connectionString = process.env.DATABASE_URL;
 
@@ -35,9 +35,11 @@ const connectDB = async () => {
 
     try{
       await prisma.$connect();
-      console.log("DB connected successfully.")
+            logger.info("database_connected");
     } catch {
-      console.error("Could not connect to PostgreSQL. Check the database configuration.");
+                 logger.error("database_connection_failed", {
+        message: "Could not connect to PostgreSQL. Check the database configuration.",
+      });
       process.exit(1);
     }
 };

@@ -1,7 +1,7 @@
 import { AppError } from "../../utils/AppError.js";
 import { geocodingConfig, getNominatimUserAgent } from "../../config/geocoding.js";
 import { createNominatimClient } from "./nominatim.client.js";
-
+import { logger } from "../../utils/logger.js";
 /**
  * Provider-independent geocoding: caching, sharing of duplicate in-flight
  * queries, request spacing, a bounded queue, and one retry for transient
@@ -69,7 +69,9 @@ const createGeocodingService = ({ provider, config }) => {
     try {
       return await schedule(() => provider.search(query));
     } catch (error) {
-      if (!error.retryable) throw error;
+          if (!error.retryable) throw error;
+
+      logger.warn("geocoding_retry", { provider: provider.name, code: error.code });
       return schedule(() => provider.search(query));
     }
   };
