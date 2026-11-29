@@ -1,0 +1,40 @@
+{
+  "scenario": "read-heavy",
+  "label": "ctl-S2",
+  "finishedAt": "2026-11-29T21:56:55.775Z",
+  "maxVus": 300,
+  "totalRequests": 61779,
+  "throughputRps": 682.52,
+  "overall": {
+    "avgMs": 13.97,
+    "p95Ms": 36.93,
+    "maxMs": 150.32,
+    "errorRate": 0
+  },
+  "endpoints": {
+    "search": {
+      "avgMs": 20.03,
+      "p95Ms": 44.31,
+      "maxMs": 150.32,
+      "errorRate": 0
+    },
+    "browse": {
+      "avgMs": 11.44,
+      "p95Ms": 27.05,
+      "maxMs": 135.07,
+      "errorRate": 0
+    },
+    "details": {
+      "avgMs": 5.29,
+      "p95Ms": 17.2,
+      "maxMs": 43.88,
+      "errorRate": 0
+    },
+    "nearby": {
+      "avgMs": 15.71,
+      "p95Ms": 38.54,
+      "maxMs": 83.7,
+      "errorRate": 0
+    }
+  }
+}
