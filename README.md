@@ -6,32 +6,45 @@ Qaryati is an API backend for organizing structured information about Palestinia
 The API covers village discovery and moderation, population, alternative names, historical events, landmarks, heritage, agriculture, economy, facilities, governorates, sources, audit logs, authentication, and geocoding. Start with the [submission documentation](docs/README.md) for the full API and design references.
 
 ## Project structure
-
 ```text
 src/
-├── app.js                 Express app: routes, 404 + global error handler
-├── server.js              DB connection and server startup
+├── app.js                 Express app: middleware order, routes, 404 + global error handler
+├── server.js              DB connection, server startup, graceful shutdown
 ├── config/
-│   ├── db.js              Shared Prisma client
-│   └── env.js             Validated JWT / password settings
+│   ├── db.js              Shared Prisma client and withTransaction()
+│   ├── env.js             Validated JWT / password settings
+│   ├── security.js        CORS origins, login/registration rate limits, trusted proxies
+│   └── geocoding.js       Geocoding timeouts, request spacing, and cache limits
 ├── middleware/
 │   ├── auth.js            authenticate (JWT) and authorize(...roles)
 │   ├── validate.js        Zod validation → req.validated.{body,query,params}
+│   ├── cors.js            Allow-list CORS
+│   ├── rateLimit.js       Per-IP fixed-window rate limiter
+│   ├── requestContext.js  X-Request-Id and safe error logging
 │   └── errorHandler.js    Consistent { error: { code, message, details? } }
 ├── utils/
 │   ├── AppError.js        Expected, client-facing errors
-│   └── pagination.js      Shared page/limit parsing and response metadata
+│   ├── dbErrors.js        The only place that knows ORM error codes
+│   ├── pagination.js      Shared page/limit parsing and response metadata
+│   └── geo.js             Distance and bounding-box helpers
 └── modules/
     ├── auth/              register, login, me
     ├── audit/             read-only audit trail of every data change
     ├── sources/           references cited by population and history data
-    ├── villages/          villages + submission/approval workflow
-    ├── population/
-    ├── agriculture/
-    └── economy/
+    ├── villages/          villages, search, nearby villages, submission/approval workflow
+    ├── alternativeNames/  former names, spellings, transliterations
+    ├── governorates/      governorate reads
+    ├── geography/         municipalities, cities, nearby-city links
+    ├── population/        population history with sources
+    ├── historicalEvents/  timeline entries with sources
+    ├── heritage/          crafts, foods, traditions
+    ├── landmarks/         springs, religious sites, archaeological places
+    ├── agriculture/       crops and agricultural products
+    ├── economy/           economic activities
+    ├── facilities/        schools, clinics, community centers
+    └── geocoding/         external geocoding (service + Nominatim client)
 ```
-
-Every module has the same five files: `*.routes.js`, `*.controller.js`, `*.service.js`, `*.repository.js`, `*.validation.js`.
+Database-backed modules have the same five files: `*.routes.js`, `*.controller.js`, `*.service.js`, `*.repository.js`, `*.validation.js`. The geocoding module has no repository; its `nominatim.client.js` adapter takes that place for the external provider.
 
 ```text
 HTTP request → routes (auth + validation) → controller → service → repository → Prisma → PostgreSQL
@@ -94,7 +107,17 @@ Use Node.js 22.12 or later in the 22.x release line, or Node.js 24 or later, npm
    ```
 
    The default address is `http://localhost:3000`; `PORT` overrides the port. Use `npm start` to run without automatic restarts.
+## Environments
 
+The same code runs in every environment; only environment variables change. Nothing environment-specific is hard-coded.
+
+| Environment | How it runs | `NODE_ENV` | Configuration and data |
+| --- | --- | --- | --- |
+| Development | `npm run dev` on the host | `development` (optional) | Private `.env` from `.env.example`; local or personal database. `development` turns on Prisma query logging, so use it only with sanitized local data. |
+| Test | `npm test` locally and in GitHub Actions | unset | Unit tests need no database. The integration suite uses a disposable database via `QARYATI_INTEGRATION_URL`; CI creates one per run. |
+| Production-like | Docker Compose (`docker compose up`) | `production` (set by the image) | Secrets come from the environment, never from the image; no query logging; separate database volume. |
+
+Use different credentials and databases for each environment.
 ## Docker setup (backend + PostgreSQL)
 
 Docker Compose starts the Express backend and a **local, isolated PostgreSQL database** together. The backend is exposed on `http://localhost:3001` by default; port `3000` remains available for other local applications. PostgreSQL is published only on `127.0.0.1:55432` for optional local tools. Docker Compose stores the data in a named volume so regular restarts do not erase records.
