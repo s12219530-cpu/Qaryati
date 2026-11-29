@@ -1,0 +1,1249 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>قريتي</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;700&display=swap" media="print" onload="this.media='all'">
+  <style>
+    :root {
+      --olive: #4d5b3a;
+      --olive-dark: #343e27;
+      --olive-soft: #e8ebdf;
+      --clay: #b5543c;
+      --clay-soft: #f6e4dc;
+      --sand: #f4efe6;
+      --paper: #fffdf9;
+      --ink: #26231f;
+      --muted: #7a7268;
+      --line: #e3dbcd;
+      --shadow: 0 6px 24px rgba(38, 35, 31, .14);
+    }
+    * { box-sizing: border-box; }
+    html, body { height: 100%; margin: 0; }
+    body {
+      font-family: "IBM Plex Sans Arabic", "Segoe UI", Tahoma, sans-serif;
+      color: var(--ink);
+      background: var(--sand);
+      overflow: hidden;
+    }
+    button, input, select, textarea { font: inherit; color: inherit; }
+    button { cursor: pointer; }
+
+    /* ---------- Map ---------- */
+    #map { position: fixed; inset: 0; z-index: 0; background: #dfe3d6; }
+    .pin {
+      width: 16px; height: 16px; border-radius: 50%;
+      background: var(--olive); border: 3px solid #fff;
+      box-shadow: 0 1px 4px rgba(0,0,0,.35);
+    }
+    .pin.selected { background: var(--clay); width: 22px; height: 22px; }
+    .pin.near { background: #8b9a6b; width: 12px; height: 12px; }
+    .pin.draft { background: #fff; border-color: var(--clay); }
+    .map-note {
+      position: absolute; inset: 0; display: grid; place-items: center;
+      color: var(--muted); text-align: center; padding: 24px;
+    }
+
+    /* ---------- Top bar ---------- */
+    .topbar {
+      position: fixed; top: 14px; inset-inline: 14px; z-index: 10;
+      display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+      background: var(--paper); border-radius: 14px; box-shadow: var(--shadow);
+      padding: 8px 10px 8px 14px;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; padding-inline-end: 6px; }
+    .brand-mark {
+      width: 34px; height: 34px; border-radius: 9px; background: var(--olive);
+      display: grid; place-items: center;
+    }
+    .brand h1 { margin: 0; font-size: 1.15rem; letter-spacing: .2px; }
+    .search {
+      flex: 1 1 260px; display: flex; gap: 6px; align-items: center;
+      background: var(--sand); border-radius: 10px; padding: 2px 4px;
+    }
+    .search input {
+      flex: 1; border: 0; background: transparent; padding: 8px 10px; outline: none;
+    }
+    .search select { border: 0; background: transparent; padding: 8px; }
+    .bar-actions { display: flex; gap: 6px; align-items: center; margin-inline-start: auto; }
+    .btn {
+      border: 1px solid var(--line); background: var(--paper);
+      border-radius: 10px; padding: 7px 14px; white-space: nowrap;
+    }
+    .btn:hover { border-color: var(--olive); }
+    .btn.solid { background: var(--olive); color: #fff; border-color: var(--olive); }
+    .btn.solid:hover { background: var(--olive-dark); }
+    .btn.clay { background: var(--clay); color: #fff; border-color: var(--clay); }
+    .btn.ghost { border-color: transparent; background: transparent; }
+    .btn:disabled { opacity: .45; cursor: default; }
+    .badge {
+      display: inline-block; min-width: 20px; padding: 0 6px; border-radius: 999px;
+      background: var(--clay); color: #fff; font-size: .75rem; text-align: center;
+    }
+    .user-chip {
+      display: flex; align-items: center; gap: 8px; padding: 4px 6px 4px 12px;
+      border-radius: 10px; background: var(--olive-soft);
+    }
+    .role { font-size: .72rem; background: var(--olive); color: #fff; padding: 1px 8px; border-radius: 999px; }
+    .menu { position: relative; }
+    .menu-list {
+      position: absolute; top: calc(100% + 6px); inset-inline-end: 0; min-width: 190px;
+      background: var(--paper); border-radius: 12px; box-shadow: var(--shadow);
+      padding: 6px; display: none;
+    }
+    .menu-list.open { display: block; }
+    .menu-list button {
+      display: block; width: 100%; text-align: start; border: 0; background: none;
+      padding: 9px 12px; border-radius: 8px;
+    }
+    .menu-list button:hover { background: var(--sand); }
+
+    /* ---------- Results drawer ---------- */
+    .drawer {
+      position: fixed; top: 86px; bottom: 14px; inset-inline-start: 14px; z-index: 5;
+      width: 300px; display: flex; flex-direction: column;
+      background: var(--paper); border-radius: 14px; box-shadow: var(--shadow);
+      transition: transform .25s ease;
+    }
+    .drawer.hidden { transform: translateX(calc(100% + 20px)); }
+    .drawer-head { padding: 12px 16px 8px; border-bottom: 1px solid var(--line); color: var(--muted); font-size: .9rem; }
+    #results { list-style: none; margin: 0; padding: 6px; overflow-y: auto; flex: 1; }
+    #results li {
+      padding: 10px 12px; border-radius: 10px; cursor: pointer;
+      display: flex; justify-content: space-between; gap: 8px; align-items: center;
+    }
+    #results li:hover { background: var(--sand); }
+    #results li.active { background: var(--olive-soft); }
+    #results .name { font-weight: 700; }
+    #results .sub { color: var(--muted); font-size: .82rem; }
+    .no-coords { font-size: .7rem; color: var(--muted); border: 1px dashed var(--line); border-radius: 6px; padding: 0 6px; }
+    .pager { display: flex; justify-content: space-between; align-items: center; padding: 8px 10px; border-top: 1px solid var(--line); font-size: .85rem; color: var(--muted); }
+
+    /* ---------- Details panel ---------- */
+    .panel {
+      position: fixed; top: 86px; bottom: 14px; inset-inline-end: 14px; z-index: 6;
+      width: min(480px, calc(100vw - 28px)); display: flex; flex-direction: column;
+      background: var(--paper); border-radius: 14px; box-shadow: var(--shadow);
+      transition: transform .25s ease;
+    }
+    .panel.hidden { transform: translateX(calc(-100% - 20px)); }
+    .panel-head {
+      padding: 16px 18px 0; position: relative;
+      background:
+        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24'%3E%3Cpath d='M12 2l4 4-4 4-4-4zM12 14l4 4-4 4-4-4z' fill='%23b5543c' fill-opacity='.18'/%3E%3C/svg%3E") top / 24px 8px repeat-x;
+      padding-top: 22px;
+    }
+    .panel-head h2 { margin: 0; font-size: 1.5rem; }
+    .panel-head .en { color: var(--muted); margin: 0 0 8px; }
+    .close { position: absolute; top: 16px; inset-inline-end: 12px; }
+    .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+    .chip { background: var(--sand); border-radius: 999px; padding: 1px 10px; font-size: .82rem; }
+    .panel-actions { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
+    .tabs { display: flex; gap: 2px; border-bottom: 1px solid var(--line); overflow-x: auto; }
+    .tab {
+      border: 0; background: none; padding: 9px 12px; color: var(--muted);
+      border-bottom: 3px solid transparent; white-space: nowrap;
+    }
+    .tab.active { color: var(--olive-dark); border-bottom-color: var(--clay); font-weight: 700; }
+    .panel-body { padding: 16px 18px 24px; overflow-y: auto; flex: 1; line-height: 1.75; }
+    .facts { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-bottom: 14px; }
+    .fact { background: var(--sand); border-radius: 10px; padding: 8px 12px; }
+    .fact small { display: block; color: var(--muted); font-size: .78rem; }
+    .fact strong { font-size: 1.02rem; }
+    h4 { margin: 14px 0 4px; color: var(--olive-dark); }
+    .muted { color: var(--muted); }
+    .src { color: var(--muted); font-size: .78rem; }
+
+    /* chart */
+    .chart { position: relative; margin: 6px 0 4px; padding-top: 48px; }
+    .chart svg { width: 100%; height: 220px; display: block; }
+    .chart .bar { fill: var(--olive); transition: fill .15s; cursor: pointer; }
+    .chart .bar:hover, .chart .bar.on { fill: var(--clay); }
+    .chart text { font-size: 11px; fill: var(--muted); }
+    .tip {
+      position: absolute; pointer-events: none; background: var(--ink); color: #fff;
+      padding: 6px 10px; border-radius: 8px; font-size: .82rem; transform: translate(-50%, -110%);
+      white-space: nowrap; display: none;
+    }
+    .growth { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+    .growth span { background: var(--olive-soft); border-radius: 8px; padding: 2px 10px; font-size: .82rem; }
+
+    /* timeline */
+    .tl { list-style: none; margin: 0; padding: 0; position: relative; }
+    .tl::before { content: ""; position: absolute; inset-block: 6px; inset-inline-start: 46px; width: 2px; background: var(--line); }
+    .tl li { display: grid; grid-template-columns: 40px 18px 1fr; gap: 6px; margin-bottom: 12px; align-items: start; }
+    .tl .y { font-weight: 700; color: var(--olive-dark); text-align: end; }
+    .tl .dot { width: 12px; height: 12px; border-radius: 50%; margin-top: 7px; background: var(--olive); position: relative; z-index: 1; justify-self: center; }
+    .tl .dot.pop { background: var(--clay); }
+    .tl-filter { display: flex; gap: 6px; margin-bottom: 12px; }
+    .tl-filter button { border: 1px solid var(--line); background: none; border-radius: 999px; padding: 2px 12px; font-size: .85rem; }
+    .tl-filter button.on { background: var(--olive); color: #fff; border-color: var(--olive); }
+
+    .list-cards { display: grid; gap: 8px; }
+    .lc { border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; }
+    .lc.clickable { cursor: pointer; }
+    .lc.clickable:hover { border-color: var(--olive); }
+    .lc-top { display: flex; justify-content: space-between; gap: 8px; }
+    .kind { font-size: .75rem; color: var(--clay); }
+
+    /* ---------- Dialogs ---------- */
+    dialog {
+      border: 0; border-radius: 16px; padding: 0; width: min(520px, calc(100vw - 24px));
+      box-shadow: var(--shadow); background: var(--paper); color: var(--ink);
+    }
+    dialog.wide { width: min(760px, calc(100vw - 24px)); }
+    dialog::backdrop { background: rgba(38, 35, 31, .35); }
+    .dlg-head { display: flex; justify-content: space-between; align-items: center; padding: 14px 18px; border-bottom: 1px solid var(--line); }
+    .dlg-head h3 { margin: 0; }
+    .dlg-body { padding: 16px 18px; max-height: 70vh; overflow-y: auto; }
+    .dlg-foot { display: flex; gap: 8px; justify-content: flex-end; padding: 12px 18px; border-top: 1px solid var(--line); }
+    label { display: block; margin-bottom: 10px; font-size: .9rem; }
+    label > span { display: block; color: var(--muted); margin-bottom: 3px; }
+    .field {
+      width: 100%; border: 1px solid var(--line); border-radius: 9px; padding: 8px 10px; background: #fff;
+    }
+    .field:focus { outline: 2px solid var(--olive-soft); border-color: var(--olive); }
+    .row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .hint-box { background: var(--sand); border-radius: 10px; padding: 8px 12px; font-size: .85rem; color: var(--muted); margin-bottom: 10px; }
+    .geo-results { display: grid; gap: 4px; margin: -4px 0 10px; }
+    .geo-results button { text-align: start; border: 1px solid var(--line); background: #fff; border-radius: 8px; padding: 6px 10px; font-size: .85rem; }
+    .status { font-size: .75rem; border-radius: 999px; padding: 1px 9px; }
+    .status.PENDING { background: #fbf0d4; color: #8a6514; }
+    .status.APPROVED { background: var(--olive-soft); color: var(--olive-dark); }
+    .status.REJECTED { background: var(--clay-soft); color: var(--clay); }
+    table.cmp { width: 100%; border-collapse: collapse; }
+    table.cmp th, table.cmp td { padding: 8px 10px; border-bottom: 1px solid var(--line); text-align: start; }
+    table.cmp th { color: var(--muted); font-weight: 500; width: 34%; }
+    .form-error {
+      background: var(--clay-soft); color: var(--clay); border-radius: 10px;
+      padding: 8px 12px; margin-bottom: 12px; font-size: .9rem;
+    }
+    .form-error code { background: rgba(181,84,60,.12); padding: 0 6px; border-radius: 5px; margin-inline-start: 6px; font-size: .8rem; }
+    .warn { background: var(--clay-soft); color: var(--clay); border-radius: 10px; padding: 8px 12px; margin-top: 12px; font-size: .88rem; }
+
+    /* ---------- Toasts ---------- */
+    #toasts { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); z-index: 50; display: grid; gap: 8px; }
+    .toast {
+      background: var(--ink); color: #fff; padding: 10px 16px; border-radius: 10px;
+      box-shadow: var(--shadow); min-width: 260px; max-width: 90vw; font-size: .92rem;
+      animation: up .2s ease;
+    }
+    .toast.err { background: var(--clay); }
+    .toast code { background: rgba(255,255,255,.18); padding: 0 6px; border-radius: 5px; margin-inline-start: 6px; font-size: .8rem; }
+    @keyframes up { from { opacity: 0; transform: translateY(8px); } }
+
+    .btn.on { background: var(--clay); color: #fff; border-color: var(--clay); }
+    .measure-label {
+      background: var(--ink); color: #fff; border: 0; border-radius: 8px;
+      padding: 4px 10px; font: 600 .9rem "IBM Plex Sans Arabic", sans-serif; box-shadow: var(--shadow);
+    }
+    .measure-label::before { display: none; }
+    .measure-banner {
+      position: fixed; top: 86px; left: 50%; transform: translateX(-50%); z-index: 20;
+      background: var(--ink); color: #fff; border-radius: 10px; padding: 8px 16px; box-shadow: var(--shadow); display: none;
+    }
+    body.measuring .measure-banner { display: block; }
+    .pick-banner {
+      position: fixed; top: 86px; left: 50%; transform: translateX(-50%); z-index: 20;
+      background: var(--clay); color: #fff; border-radius: 10px; padding: 8px 16px; box-shadow: var(--shadow); display: none;
+    }
+    body.picking .pick-banner { display: block; }
+    body.picking #map { cursor: crosshair; }
+
+    @media (max-width: 760px) {
+      .drawer { width: calc(100vw - 28px); top: auto; height: 42vh; }
+      .panel { top: 86px; bottom: 14px; }
+    }
+  </style>
+</head>
+<body>
+  <div id="map"></div>
+
+  <div class="topbar">
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true">
+        <svg width="20" height="20" viewBox="0 0 20 20"><path d="M10 2 18 9h-2.5v8h-4v-5h-3v5h-4V9H2z" fill="#f4efe6"/></svg>
+      </div>
+      <h1>قريتي</h1>
+    </div>
+    <form class="search" id="search-form">
+      <input id="q" type="search" placeholder="ابحث عن قرية بالعربي أو الإنجليزي" maxlength="100" autocomplete="off">
+      <select id="gov" aria-label="المحافظة"><option value="">كل المحافظات</option></select>
+    </form>
+    <div class="bar-actions">
+      <button class="btn" id="toggle-list" type="button">القائمة</button>
+      <button class="btn" id="measure-btn" type="button">قياس المسافة</button>
+      <button class="btn" id="open-compare" type="button">مقارنة <span class="badge" id="cmp-count">0</span></button>
+      <div id="auth-area"></div>
+    </div>
+  </div>
+
+  <div class="pick-banner"><span id="pick-text">انقر على الخريطة لتحديد موقع القرية</span> · <button class="btn ghost" style="color:#fff" id="cancel-pick" type="button">إلغاء</button></div>
+  <div class="measure-banner" id="measure-text">انقر على قرية على الخريطة</div>
+
+  <aside class="drawer" id="drawer">
+    <div class="drawer-head" id="result-count">…</div>
+    <ul id="results"></ul>
+    <div class="pager">
+      <button class="btn ghost" id="prev" type="button">السابق</button>
+      <span id="page-info"></span>
+      <button class="btn ghost" id="next" type="button">التالي</button>
+    </div>
+  </aside>
+
+  <aside class="panel hidden" id="panel">
+    <div class="panel-head">
+      <button class="btn ghost close" id="close-panel" type="button" aria-label="إغلاق">✕</button>
+      <h2 id="v-name"></h2>
+      <p class="en" id="v-en"></p>
+      <div class="chips" id="v-names"></div>
+      <div class="panel-actions" id="v-actions"></div>
+      <nav class="tabs" id="tabs">
+        <button class="tab active" data-tab="overview" type="button">نظرة عامة</button>
+        <button class="tab" data-tab="population" type="button">السكان</button>
+        <button class="tab" data-tab="timeline" type="button">الخط الزمني</button>
+        <button class="tab" data-tab="places" type="button">المعالم والتراث</button>
+        <button class="tab" data-tab="life" type="button">الاقتصاد والخدمات</button>
+        <button class="tab" data-tab="nearby" type="button">القريب</button>
+      </nav>
+    </div>
+    <div class="panel-body" id="panel-body"></div>
+  </aside>
+
+  <!-- Login -->
+  <dialog id="dlg-login">
+    <form method="dialog" id="login-form">
+      <div class="dlg-head"><h3>تسجيل الدخول</h3><button class="btn ghost" value="cancel" formnovalidate>✕</button></div>
+      <div class="dlg-body">
+        <label><span>البريد الإلكتروني</span><input class="field" name="email" type="email" required autocomplete="username"></label>
+        <label><span>كلمة المرور</span><input class="field" name="password" type="password" required autocomplete="current-password"></label>
+        <p class="muted" style="font-size:.85rem">الحسابات الجديدة تبدأ بصلاحية عارض. لتجربة الموافقة استخدم حساب مدير.</p>
+      </div>
+      <div class="dlg-foot"><button class="btn solid" type="submit">دخول</button></div>
+    </form>
+  </dialog>
+
+  <!-- Suggest village -->
+  <dialog id="dlg-suggest" class="wide">
+    <form id="suggest-form">
+      <div class="dlg-head"><h3>اقتراح قرية</h3><button class="btn ghost" type="button" data-close>✕</button></div>
+      <div class="dlg-body">
+        <div class="hint-box">القرية المقترحة تبقى قيد المراجعة ولا تظهر للعامة حتى يوافق عليها المدير. حدّد موقعها على الخريطة حتى تظهر عليها بعد الموافقة.</div>
+        <div class="row">
+          <label><span>الاسم العربي *</span><input class="field" name="arabicName" required maxlength="200"></label>
+          <label><span>الاسم الإنجليزي</span><input class="field" name="englishName" maxlength="200"></label>
+        </div>
+        <label><span>المحافظة *</span><select class="field" name="governorateId" required id="suggest-gov"></select></label>
+        <label><span>وصف الموقع</span><textarea class="field" name="locationDescription" rows="2"></textarea></label>
+        <div class="row">
+          <label><span>خط العرض *</span><input class="field" name="latitude" type="number" step="any" min="-90" max="90" required></label>
+          <label><span>خط الطول *</span><input class="field" name="longitude" type="number" step="any" min="-180" max="180" required></label>
+        </div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px">
+          <button class="btn" type="button" id="pick-on-map">تحديد على الخريطة</button>
+          <button class="btn" type="button" id="geo-lookup">اقتراح الإحداثيات من OpenStreetMap</button>
+        </div>
+        <div class="geo-results" id="geo-results"></div>
+        <div class="row">
+          <label><span>الارتفاع (م)</span><input class="field" name="elevation" type="number" step="any"></label>
+          <label><span>المساحة (دونم)</span><input class="field" name="landArea" type="number" step="any" min="0"></label>
+        </div>
+        <label><span>أصل التسمية</span><textarea class="field" name="nameOrigin" rows="2"></textarea></label>
+      </div>
+      <div class="dlg-foot"><button class="btn" type="button" data-close>إلغاء</button><button class="btn solid" type="submit">إرسال للمراجعة</button></div>
+    </form>
+  </dialog>
+
+  <!-- Add population -->
+  <dialog id="dlg-pop">
+    <form id="pop-form">
+      <div class="dlg-head"><h3>إضافة رقم سكان</h3><button class="btn ghost" type="button" data-close>✕</button></div>
+      <div class="dlg-body">
+        <div class="hint-box">رقم واحد لكل سنة. إذا كانت السنة مسجلة يرفض النظام الإضافة بدل الكتابة فوق الرقم القديم.</div>
+        <div class="row">
+          <label><span>السنة *</span><input class="field" name="year" type="number" min="1" required></label>
+          <label><span>عدد السكان *</span><input class="field" name="population" type="number" min="0" required></label>
+        </div>
+        <label><span>المصدر *</span><select class="field" name="sourceId" id="pop-source" required></select></label>
+        <details style="margin-bottom:10px"><summary class="muted">مصدر غير موجود؟ أضفه</summary>
+          <div class="row" style="margin-top:8px">
+            <input class="field" id="new-source-title" placeholder="عنوان المصدر">
+            <input class="field" id="new-source-year" type="number" placeholder="سنة النشر">
+          </div>
+          <button class="btn" type="button" id="add-source" style="margin-top:6px">إضافة المصدر</button>
+        </details>
+        <label><span>ملاحظات</span><textarea class="field" name="notes" rows="2" maxlength="2000"></textarea></label>
+      </div>
+      <div class="dlg-foot"><button class="btn" type="button" data-close>إلغاء</button><button class="btn solid" type="submit">حفظ</button></div>
+    </form>
+  </dialog>
+
+  <!-- Generic list dialog (my submissions / review queue) -->
+  <dialog id="dlg-list" class="wide">
+    <div class="dlg-head"><h3 id="list-title"></h3><button class="btn ghost" type="button" data-close>✕</button></div>
+    <div class="dlg-body" id="list-body"></div>
+  </dialog>
+
+  <!-- Compare -->
+  <dialog id="dlg-compare" class="wide">
+    <div class="dlg-head"><h3>مقارنة قريتين</h3><button class="btn ghost" type="button" data-close>✕</button></div>
+    <div class="dlg-body" id="compare-body"></div>
+    <div class="dlg-foot"><button class="btn" type="button" id="clear-compare">مسح المقارنة</button></div>
+  </dialog>
+
+  <div id="toasts" aria-live="polite"></div>
+
+  <script>
+    /*
+     * Qaryati explorer: a thin client over the public REST API.
+     * Every rule (visibility, roles, duplicates, validation) is enforced by
+     * the API; this page only calls it and shows the result or the error.
+     */
+    const API = "/api/v1";
+    const $ = (id) => document.getElementById(id);
+    const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) =>
+      ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+    const num = (n) => Number(n).toLocaleString("en-US");
+    const ROLE_AR = { ADMIN: "مدير", EDITOR: "محرر", VIEWER: "عارض" };
+    const STATUS_AR = { PENDING: "قيد المراجعة", APPROVED: "معتمدة", REJECTED: "مرفوضة" };
+
+    const state = {
+      page: 1, limit: 15, results: [], selected: null, details: null,
+      tab: "overview", compare: [], tlFilter: "all",
+      token: sessionStorage.getItem("qaryati.token"),
+      user: null,
+    };
+    const governorates = new Map();
+
+    // ---------- API ----------
+    async function api(path, { method = "GET", body } = {}) {
+      const headers = {};
+      if (body) headers["Content-Type"] = "application/json";
+      if (state.token) headers.Authorization = "Bearer " + state.token;
+
+      const res = await fetch(API + path, { method, headers, body: body && JSON.stringify(body) });
+      const data = res.status === 204 ? {} : await res.json().catch(() => ({}));
+
+      if (!res.ok) {
+        const err = new Error(data.error?.message ?? "تعذر الاتصال بالخادم");
+        err.code = data.error?.code ?? res.status;
+        err.status = res.status;
+        err.details = data.error?.details;
+        err.retryAfter = res.headers.get("Retry-After");
+        if (res.status === 401 && state.token) signOut(false);
+        throw err;
+      }
+      return data;
+    }
+    const soft = (p) => p.catch(() => null);
+
+    // ---------- Toasts ----------
+    function toast(message, { error = false, code } = {}) {
+      const el = document.createElement("div");
+      el.className = "toast" + (error ? " err" : "");
+      el.innerHTML = esc(message) + (code ? `<code>${esc(code)}</code>` : "");
+      $("toasts").append(el);
+      setTimeout(() => el.remove(), error ? 6000 : 3500);
+    }
+    // Arabic text for the API's error codes; unknown codes fall back to the API message.
+    const ERROR_AR = {
+      UNAUTHORIZED: "البريد أو كلمة المرور غير صحيحة، أو انتهت الجلسة",
+      FORBIDDEN: "صلاحيتك لا تسمح بهذه العملية",
+      VALIDATION_ERROR: "بعض الحقول غير صحيحة",
+      INVALID_JSON: "الطلب غير صالح",
+      NOT_FOUND: "العنصر غير موجود أو غير معتمد",
+      DUPLICATE_RECORD: "يوجد رقم سكان مسجل لهذه السنة. النظام لا يكتب فوق البيانات القديمة؛ عدّل السجل الموجود بدلاً من ذلك",
+      ALREADY_REVIEWED: "تمت مراجعة هذا الطلب مسبقاً",
+      EMAIL_TAKEN: "هذا البريد مستخدم",
+      SOURCE_IN_USE: "لا يمكن حذف مصدر مستخدم في سجلات",
+      MUNICIPALITY_GOVERNORATE_MISMATCH: "البلدية لا تتبع هذه المحافظة",
+      TOO_MANY_REQUESTS: "محاولات كثيرة من هذا الجهاز",
+      COORDINATES_MISSING: "لا توجد إحداثيات لهذه القرية",
+      GEOCODING_NOT_CONFIGURED: "خدمة الإحداثيات غير مفعلة على الخادم",
+      GEOCODING_RATE_LIMITED: "مزود الخرائط مشغول، حاول بعد قليل",
+      GEOCODING_TIMEOUT: "مزود الخرائط لم يستجب في الوقت المحدد",
+      GEOCODING_UNAVAILABLE: "مزود الخرائط غير متاح حالياً",
+      GEOCODING_BUSY: "طلبات كثيرة على خدمة الإحداثيات، حاول بعد قليل",
+    };
+
+    function errorText(err) {
+      let msg = ERROR_AR[err.code] ?? err.message;
+      if (err.status === 429 && err.retryAfter) msg += ` — حاول بعد ${Math.ceil(err.retryAfter / 60)} دقيقة`;
+      if (err.details?.length) {
+        const fields = err.details.map((d) => [].concat(d.path ?? []).join(".")).filter(Boolean);
+        if (fields.length) msg += ` (${fields.join("، ")})`;
+      }
+      return msg;
+    }
+
+    // Errors raised while a form is open appear inside that form, because a
+    // modal dialog is drawn above everything else on the page.
+    function showError(err) {
+      const dialog = document.querySelector("dialog[open]");
+      if (dialog) {
+        dialog.querySelector(".form-error")?.remove();
+        const box = document.createElement("div");
+        box.className = "form-error";
+        box.innerHTML = esc(errorText(err)) + `<code>${esc(err.code)}</code>`;
+        (dialog.querySelector(".dlg-body") ?? dialog).prepend(box);
+        return;
+      }
+      toast(errorText(err), { error: true, code: err.code });
+    }
+
+    // ---------- Map ----------
+    // The map library loads in the background, so search, details, and forms
+    // work immediately even when a CDN is slow or blocked.
+    let mapReady = false;
+    let map, pinLayer, nearLayer, measureLayer, draftMarker;
+    const markers = new Map();
+    let mapVillages = [];      // every approved village with coordinates
+    let fittedOnce = false;
+    const LEAFLET_CDNS = [
+      "https://unpkg.com/leaflet@1.9.4/dist/",
+      "https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/",
+    ];
+
+    function loadFrom(base, timeoutMs = 6000) {
+      return new Promise((resolve, reject) => {
+        const css = document.createElement("link");
+        css.rel = "stylesheet";
+        css.href = base + "leaflet.css";
+        document.head.append(css);
+
+        const js = document.createElement("script");
+        js.src = base + "leaflet.js";
+        const timer = setTimeout(() => { js.remove(); css.remove(); reject(new Error("timeout")); }, timeoutMs);
+        js.onload = () => { clearTimeout(timer); resolve(); };
+        js.onerror = () => { clearTimeout(timer); js.remove(); css.remove(); reject(new Error("failed")); };
+        document.head.append(js);
+      });
+    }
+
+    async function startMap() {
+      for (const base of LEAFLET_CDNS) {
+        try { await loadFrom(base); break; } catch { /* try the next CDN */ }
+      }
+      if (typeof L === "undefined") {
+        $("map").innerHTML = `<div class="map-note">تعذّر تحميل الخريطة (يلزم اتصال بالإنترنت).<br>البحث والتفاصيل والنماذج تعمل بشكل طبيعي.</div>`;
+        return;
+      }
+      map = L.map("map", { zoomControl: false }).setView([31.95, 35.25], 9);
+      L.control.zoom({ position: "bottomleft" }).addTo(map);
+      L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+        maxZoom: 18, attribution: "© OpenStreetMap contributors",
+      }).addTo(map);
+      pinLayer = L.layerGroup().addTo(map);
+      nearLayer = L.layerGroup().addTo(map);
+      measureLayer = L.layerGroup().addTo(map);
+      map.on("click", onMapClick);
+      mapReady = true;
+      drawPins();
+      if (state.details) drawNearby();
+    }
+
+    const coords = (v) => v && v.latitude != null && v.longitude != null
+      ? [Number(v.latitude), Number(v.longitude)] : null;
+    const icon = (cls) => mapReady && L.divIcon({ className: "", html: `<div class="pin ${cls}"></div>`, iconSize: [22, 22], iconAnchor: [11, 11] });
+
+    // The map shows every approved village that has coordinates, not only the
+    // current page of the list, so a newly approved village appears at once.
+    async function loadMapVillages() {
+      const all = [];
+      try {
+        for (let page = 1; ; page++) {
+          const { data, pagination } = await api(`/villages?limit=100&page=${page}`);
+          all.push(...data);
+          if (page >= pagination.totalPages) break;
+        }
+      } catch (err) { return showError(err); }
+      mapVillages = all.filter((v) => coords(v));
+      drawPins();
+    }
+
+    function drawPins() {
+      if (!mapReady) return;
+      pinLayer.clearLayers();
+      markers.clear();
+      const pts = [];
+      for (const v of mapVillages) {
+        const c = coords(v);
+        const m = L.marker(c, { icon: icon(v.id === state.selected ? "selected" : "") })
+          .bindTooltip(esc(v.arabicName), { direction: "top" })
+          .on("click", () => onPinClick(v))
+          .addTo(pinLayer);
+        markers.set(v.id, m);
+        pts.push(c);
+      }
+      if (pts.length && !state.selected && !fittedOnce) {
+        map.fitBounds(pts, { padding: [140, 140], maxZoom: 13 });
+        fittedOnce = true;
+      }
+    }
+
+    function onPinClick(v) {
+      if (document.body.classList.contains("measuring")) return addMeasurePoint(v);
+      openVillage(v.id);
+    }
+
+    function highlightPin(id) {
+      for (const [vid, m] of markers) m.setIcon(icon(vid === id ? "selected" : ""));
+    }
+
+    // ---------- Search + list ----------
+    async function loadGovernorates() {
+      const { data } = await api("/governorates?limit=100");
+      const options = data.map((g) => {
+        governorates.set(g.id, g.arabicName);
+        return `<option value="${g.id}">${esc(g.arabicName)}</option>`;
+      }).join("");
+      $("gov").insertAdjacentHTML("beforeend", options);
+      $("suggest-gov").innerHTML = `<option value="">اختر المحافظة</option>` + options;
+    }
+
+    async function loadResults() {
+      const params = new URLSearchParams({ page: state.page, limit: state.limit, sortBy: "arabicName" });
+      const q = $("q").value.trim();
+      if (q) params.set("search", q);
+      if ($("gov").value) params.set("governorateId", $("gov").value);
+      try {
+        const { data, pagination } = await api("/villages?" + params);
+        state.results = data;
+        const pages = Math.max(1, pagination.totalPages);
+        $("result-count").textContent = `${num(pagination.total)} قرية معتمدة`;
+        $("page-info").textContent = `${state.page} / ${pages}`;
+        $("prev").disabled = state.page <= 1;
+        $("next").disabled = state.page >= pages;
+        $("results").innerHTML = data.length ? data.map((v) => `
+          <li data-id="${v.id}" class="${v.id === state.selected ? "active" : ""}">
+            <div><div class="name">${esc(v.arabicName)}</div>
+              <div class="sub">${esc(v.englishName ?? "")}${v.englishName ? " · " : ""}${esc(governorates.get(v.governorateId) ?? "")}</div></div>
+            ${coords(v) ? "" : `<span class="no-coords">بلا إحداثيات</span>`}
+          </li>`).join("") : `<li class="muted">لا توجد نتائج مطابقة</li>`;
+      } catch (err) {
+        $("results").innerHTML = "";
+        showError(err);
+      }
+    }
+
+    let searchTimer;
+    $("q").addEventListener("input", () => {
+      clearTimeout(searchTimer);
+      searchTimer = setTimeout(() => { state.page = 1; loadResults(); }, 300);
+    });
+    $("search-form").addEventListener("submit", (e) => { e.preventDefault(); state.page = 1; loadResults(); });
+    $("gov").addEventListener("change", () => { state.page = 1; loadResults(); });
+    $("prev").addEventListener("click", () => { state.page--; loadResults(); });
+    $("next").addEventListener("click", () => { state.page++; loadResults(); });
+    $("results").addEventListener("click", (e) => {
+      const li = e.target.closest("li[data-id]");
+      if (li) openVillage(Number(li.dataset.id));
+    });
+    $("toggle-list").addEventListener("click", () => $("drawer").classList.toggle("hidden"));
+
+    // ---------- Village details ----------
+    async function openVillage(id) {
+      state.selected = id;
+      document.querySelectorAll("#results li").forEach((li) => li.classList.toggle("active", Number(li.dataset.id) === id));
+      highlightPin(id);
+
+      let village;
+      try {
+        ({ data: village } = await api(`/villages/${id}`));
+      } catch (err) { return showError(err); }
+
+      const base = `/villages/${id}`;
+      const [population, events, landmarks, heritage, names, agriculture, economy, facilities, nearby] = await Promise.all([
+        soft(api(`${base}/population`)),
+        soft(api(`${base}/historical-events?limit=100`)),
+        soft(api(`${base}/landmarks?limit=100`)),
+        soft(api(`${base}/heritage?limit=100`)),
+        soft(api(`${base}/alternative-names?limit=100`)),
+        soft(api(`${base}/agriculture`)),
+        soft(api(`${base}/economy`)),
+        soft(api(`${base}/facilities?limit=100`)),
+        coords(village) ? soft(api(`${base}/nearby?radiusKm=15&limit=12`)) : null,
+      ]);
+
+      state.details = {
+        village,
+        population: population?.data ?? [],
+        events: events?.data ?? [],
+        landmarks: landmarks?.data ?? [],
+        heritage: heritage?.data ?? [],
+        names: names?.data ?? [],
+        agriculture: agriculture?.data ?? [],
+        economy: economy?.data ?? [],
+        facilities: facilities?.data ?? [],
+        nearby: nearby?.data ?? [],
+      };
+
+      $("v-name").textContent = village.arabicName;
+      $("v-en").textContent = village.englishName ?? "";
+      $("v-names").innerHTML = state.details.names.map((n) => `<span class="chip" title="${esc(n.nameType ?? "")}">${esc(n.name)}</span>`).join("");
+      renderActions();
+      $("panel").classList.remove("hidden");
+      renderTab();
+      drawNearby();
+    }
+
+    function renderActions() {
+      const id = state.details?.village.id;
+      const inCompare = state.compare.some((v) => v.village.id === id);
+      const canEdit = ["EDITOR", "ADMIN"].includes(state.user?.role);
+      $("v-actions").innerHTML = `
+        <button class="btn" id="act-compare" type="button">${inCompare ? "إزالة من المقارنة" : "أضف للمقارنة"}</button>
+        ${canEdit ? `<button class="btn solid" id="act-pop" type="button">إضافة رقم سكان</button>
+          <button class="btn" id="act-move" type="button">${coords(state.details.village) ? "تعديل الموقع" : "تحديد الموقع"}</button>` : ""}`;
+      $("act-compare").onclick = toggleCompare;
+      if (canEdit) {
+        $("act-pop").onclick = openPopulationDialog;
+        $("act-move").onclick = startMoveVillage;
+      }
+    }
+
+    function drawNearby() {
+      if (!mapReady) return;
+      nearLayer.clearLayers();
+      const c = coords(state.details.village);
+      if (!c) return;
+      for (const n of state.details.nearby) {
+        L.marker([n.latitude, n.longitude], { icon: icon("near") })
+          .bindTooltip(`${esc(n.arabicName)} · ${n.distanceKm} كم`)
+          .on("click", () => onPinClick(n))
+          .addTo(nearLayer);
+      }
+      map.flyTo(c, 12, { duration: .6 });
+    }
+
+    $("tabs").addEventListener("click", (e) => {
+      const t = e.target.closest(".tab");
+      if (!t) return;
+      state.tab = t.dataset.tab;
+      document.querySelectorAll(".tab").forEach((b) => b.classList.toggle("active", b === t));
+      renderTab();
+    });
+    $("close-panel").addEventListener("click", () => {
+      $("panel").classList.add("hidden");
+      state.selected = null;
+      highlightPin(null);
+      if (mapReady) nearLayer.clearLayers();
+    });
+
+    const fact = (label, value) => `<div class="fact"><small>${label}</small><strong>${value ?? `<span class="muted">غير معروف</span>`}</strong></div>`;
+    const srcLine = (s) => s ? `<div class="src">المصدر: ${esc(s.title)}</div>` : "";
+    const empty = (text) => `<p class="muted">${text}</p>`;
+
+    function renderTab() {
+      const d = state.details;
+      if (!d) return;
+      const v = d.village;
+      const c = coords(v);
+      const latest = d.population.at(-1);
+      const views = {
+        overview: () => `
+          <div class="facts">
+            ${fact("المحافظة", esc(governorates.get(v.governorateId)))}
+            ${fact("آخر تعداد", latest ? `${num(latest.population)} <span class="muted" style="font-size:.8rem">(${latest.year})</span>` : null)}
+            ${fact("الارتفاع", v.elevation != null ? `${num(v.elevation)} م` : null)}
+            ${fact("المساحة", v.landArea != null ? `${num(v.landArea)} دونم` : null)}
+          </div>
+          ${c ? `<p class="muted" style="font-size:.85rem">الإحداثيات: ${c[0].toFixed(4)}، ${c[1].toFixed(4)}</p>` : ""}
+          ${v.locationDescription ? `<h4>الموقع</h4><p>${esc(v.locationDescription)}</p>` : ""}
+          ${v.nameOrigin ? `<h4>أصل التسمية</h4><p>${esc(v.nameOrigin)}</p>` : ""}
+          ${v.historicalOverview ? `<h4>نبذة تاريخية</h4><p>${esc(v.historicalOverview)}</p>` : ""}
+          ${!v.locationDescription && !v.nameOrigin && !v.historicalOverview ? empty("لا يوجد وصف مكتوب لهذه القرية بعد.") : ""}`,
+        population: () => populationView(d.population),
+        timeline: () => timelineView(d),
+        places: () => cardList("المعالم", d.landmarks, (i) => i.type) + cardList("التراث", d.heritage, (i) => i.category)
+          || empty("لا توجد معالم أو عناصر تراث مسجلة."),
+        life: () => cardList("الزراعة", d.agriculture, () => "") + cardList("الاقتصاد", d.economy, (i) => i.category)
+          + cardList("المرافق", d.facilities, (i) => i.type) || empty("لا توجد بيانات اقتصادية أو خدمات مسجلة."),
+        nearby: () => !c ? empty("لا توجد إحداثيات لهذه القرية، لذلك لا يمكن حساب القرى القريبة.")
+          : d.nearby.length ? `<p class="muted">ضمن 15 كم، الأقرب أولاً. انقر لفتح القرية.</p><div class="list-cards">${d.nearby.map((n) => `
+              <div class="lc clickable" data-open="${n.id}"><div class="lc-top"><strong>${esc(n.arabicName)}</strong><span class="kind">${n.distanceKm} كم</span></div>
+              <span class="muted">${esc(n.englishName ?? "")}</span></div>`).join("")}</div>`
+          : empty("لا توجد قرى معتمدة ضمن 15 كم."),
+      };
+      $("panel-body").innerHTML = views[state.tab]();
+      if (state.tab === "population") wireChart();
+      if (state.tab === "timeline") wireTimeline();
+    }
+
+    $("panel-body").addEventListener("click", (e) => {
+      const card = e.target.closest("[data-open]");
+      if (card) openVillage(Number(card.dataset.open));
+    });
+
+    function cardList(title, items, sub) {
+      if (!items.length) return "";
+      return `<h4>${title}</h4><div class="list-cards">${items.map((i) => `
+        <div class="lc"><div class="lc-top"><strong>${esc(i.name)}</strong>${sub(i) ? `<span class="kind">${esc(sub(i))}</span>` : ""}</div>
+        ${i.description ? `<div>${esc(i.description)}</div>` : ""}${srcLine(i.source)}</div>`).join("")}</div>`;
+    }
+
+    // Interactive bar chart: hover or tap a bar to see the figure and its source.
+    function populationView(records) {
+      const canEdit = ["EDITOR", "ADMIN"].includes(state.user?.role);
+      if (!records.length) return empty("لا توجد سجلات سكانية بعد.") + (canEdit ? "" : empty("سجّل الدخول كمحرر لإضافة أرقام."));
+      const W = 440, H = 200, pad = 28;
+      const max = Math.max(...records.map((r) => r.population)) * 1.1 || 1;
+      const bw = Math.min(56, (W - pad * 2) / records.length - 10);
+      const step = (W - pad * 2) / records.length;
+      const bars = records.map((r, i) => {
+        const h = (r.population / max) * (H - pad * 1.6);
+        const x = pad + i * step + (step - bw) / 2;
+        const y = H - pad - h;
+        return `<rect class="bar" data-i="${i}" x="${x}" y="${y}" width="${bw}" height="${h}" rx="4"></rect>
+          <text x="${x + bw / 2}" y="${H - 8}" text-anchor="middle">${r.year}</text>`;
+      }).join("");
+      const growth = records.slice(1).map((r, i) => {
+        const prev = records[i];
+        const pct = ((r.population - prev.population) / prev.population) * 100;
+        return `<span dir="ltr">${prev.year} → ${r.year}: ${pct >= 0 ? "+" : ""}${pct.toFixed(1)}%</span>`;
+      }).join("");
+      return `
+        <div class="chart" id="chart">
+          <svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" dir="ltr">
+            <line x1="${pad}" x2="${W - pad}" y1="${H - pad}" y2="${H - pad}" stroke="#e3dbcd"/>${bars}
+          </svg>
+          <div class="tip" id="tip"></div>
+        </div>
+        ${growth ? `<div class="growth">${growth}</div>` : ""}
+        <h4>السجلات</h4>
+        <div class="list-cards">${records.map((r) => `
+          <div class="lc"><div class="lc-top"><strong>${r.year}</strong><span>${num(r.population)} نسمة</span></div>
+          ${r.notes ? `<div class="muted">${esc(r.notes)}</div>` : ""}${srcLine(r.source)}</div>`).join("")}</div>`;
+    }
+
+    function wireChart() {
+      const chart = $("chart");
+      if (!chart) return;
+      const tip = $("tip");
+      const records = state.details.population;
+      chart.querySelectorAll(".bar").forEach((bar) => {
+        const show = () => {
+          const r = records[bar.dataset.i];
+          chart.querySelectorAll(".bar").forEach((b) => b.classList.toggle("on", b === bar));
+          tip.innerHTML = `<strong>${num(r.population)}</strong> نسمة · ${r.year}<br><span style="opacity:.8">${esc(r.source?.title ?? "بدون مصدر")}</span>`;
+          const box = bar.getBoundingClientRect(), base = chart.getBoundingClientRect();
+          tip.style.left = (box.left - base.left + box.width / 2) + "px";
+          tip.style.top = (box.top - base.top) + "px";
+          tip.style.display = "block";
+        };
+        bar.addEventListener("mouseenter", show);
+        bar.addEventListener("click", show);
+      });
+      chart.addEventListener("mouseleave", () => { tip.style.display = "none"; });
+    }
+
+    // Events and population figures on one timeline, filterable.
+    function timelineView(d) {
+      const items = [
+        ...d.events.map((e) => ({ year: e.eventYear, kind: "event", title: e.title, text: e.description, source: e.source })),
+        ...d.population.map((p) => ({ year: p.year, kind: "pop", title: `عدد السكان ${num(p.population)}`, source: p.source })),
+      ].filter((i) => i.year != null && (state.tlFilter === "all" || i.kind === state.tlFilter))
+        .sort((a, b) => a.year - b.year);
+      const undated = d.events.filter((e) => e.eventYear == null);
+      const btn = (key, label) => `<button type="button" data-tl="${key}" class="${state.tlFilter === key ? "on" : ""}">${label}</button>`;
+      return `
+        <div class="tl-filter">${btn("all", "الكل")}${btn("event", "أحداث")}${btn("pop", "سكان")}</div>
+        ${items.length ? `<ul class="tl">${items.map((i) => `
+          <li><span class="y">${i.year}</span><span class="dot ${i.kind}"></span>
+            <div><strong>${esc(i.title)}</strong>${i.text ? `<div>${esc(i.text)}</div>` : ""}${srcLine(i.source)}</div></li>`).join("")}</ul>`
+          : empty("لا توجد عناصر بتاريخ معروف.")}
+        ${undated.length ? `<h4>أحداث بلا تاريخ محدد</h4>${undated.map((e) => `<p><strong>${esc(e.title)}</strong> — ${esc(e.description)}</p>`).join("")}` : ""}`;
+    }
+    function wireTimeline() {
+      document.querySelectorAll("[data-tl]").forEach((b) => b.onclick = () => { state.tlFilter = b.dataset.tl; renderTab(); });
+    }
+
+    // ---------- Compare ----------
+    function toggleCompare() {
+      const d = state.details;
+      const i = state.compare.findIndex((c) => c.village.id === d.village.id);
+      if (i >= 0) state.compare.splice(i, 1);
+      else {
+        if (state.compare.length === 2) state.compare.shift();
+        state.compare.push(d);
+        toast(state.compare.length === 2 ? "جاهز للمقارنة" : "أضف قرية ثانية للمقارنة");
+      }
+      $("cmp-count").textContent = state.compare.length;
+      renderActions();
+    }
+
+    function haversineKm(a, b) {
+      const rad = (x) => x * Math.PI / 180;
+      const dLat = rad(b[0] - a[0]), dLon = rad(b[1] - a[1]);
+      const h = Math.sin(dLat / 2) ** 2 + Math.cos(rad(a[0])) * Math.cos(rad(b[0])) * Math.sin(dLon / 2) ** 2;
+      return 6371 * 2 * Math.asin(Math.sqrt(h));
+    }
+
+    $("open-compare").addEventListener("click", () => {
+      const [a, b] = state.compare;
+      if (!a || !b) {
+        $("compare-body").innerHTML = empty("اختر قريتين من الخريطة واضغط «أضف للمقارنة» في كل واحدة.");
+      } else {
+        const latest = (d) => d.population.at(-1);
+        const popCell = (d) => latest(d) ? `${num(latest(d).population)} <span class="muted">(${latest(d).year})</span>` : `<span class="muted">غير معروف</span>`;
+        const val = (x, unit = "") => x != null ? num(x) + unit : `<span class="muted">غير معروف</span>`;
+        const row = (label, fa, fb) => `<tr><th>${label}</th><td>${fa}</td><td>${fb}</td></tr>`;
+        const ca = coords(a.village), cb = coords(b.village);
+        const yearsDiffer = latest(a) && latest(b) && latest(a).year !== latest(b).year;
+        $("compare-body").innerHTML = `
+          <table class="cmp">
+            <tr><th></th><td><strong>${esc(a.village.arabicName)}</strong></td><td><strong>${esc(b.village.arabicName)}</strong></td></tr>
+            ${row("المحافظة", esc(governorates.get(a.village.governorateId)), esc(governorates.get(b.village.governorateId)))}
+            ${row("آخر تعداد", popCell(a), popCell(b))}
+            ${row("الارتفاع", val(a.village.elevation, " م"), val(b.village.elevation, " م"))}
+            ${row("المساحة", val(a.village.landArea, " دونم"), val(b.village.landArea, " دونم"))}
+            ${row("المعالم", a.landmarks.length, b.landmarks.length)}
+            ${row("عناصر التراث", a.heritage.length, b.heritage.length)}
+            ${row("المرافق", a.facilities.length, b.facilities.length)}
+          </table>
+          ${ca && cb ? `<p>المسافة بين القريتين: <strong>${haversineKm(ca, cb).toFixed(1)} كم</strong></p>` : ""}
+          ${yearsDiffer ? `<div class="warn">تنبيه: أرقام السكان من سنوات مختلفة (${latest(a).year} و ${latest(b).year})، لذلك المقارنة المباشرة قد تكون مضللة.</div>` : ""}`;
+      }
+      $("dlg-compare").showModal();
+    });
+    $("clear-compare").addEventListener("click", () => {
+      state.compare = [];
+      $("cmp-count").textContent = 0;
+      $("dlg-compare").close();
+      if (state.details) renderActions();
+    });
+
+    // ---------- Auth ----------
+    function renderAuth() {
+      if (!state.user) {
+        $("auth-area").innerHTML = `<button class="btn solid" id="open-login" type="button">تسجيل الدخول</button>`;
+        $("open-login").onclick = () => $("dlg-login").showModal();
+        return;
+      }
+      const isAdmin = state.user.role === "ADMIN";
+      $("auth-area").innerHTML = `
+        <div class="menu">
+          <button class="user-chip btn ghost" id="user-btn" type="button">${esc(state.user.name)} <span class="role">${ROLE_AR[state.user.role]}</span></button>
+          <div class="menu-list" id="user-menu">
+            <button type="button" data-act="suggest">اقتراح قرية</button>
+            <button type="button" data-act="mine">طلباتي</button>
+            ${isAdmin ? `<button type="button" data-act="review">مراجعة القرى المقترحة</button>` : ""}
+            <button type="button" data-act="logout">تسجيل الخروج</button>
+          </div>
+        </div>`;
+      $("user-btn").onclick = (e) => { e.stopPropagation(); $("user-menu").classList.toggle("open"); };
+      $("user-menu").onclick = (e) => {
+        const act = e.target.dataset.act;
+        $("user-menu").classList.remove("open");
+        if (act === "suggest") openSuggest();
+        if (act === "mine") openMine();
+        if (act === "review") openReview();
+        if (act === "logout") signOut(true);
+      };
+      if (state.details) renderActions();
+    }
+    document.addEventListener("click", () => $("user-menu")?.classList.remove("open"));
+
+    async function restoreSession() {
+      if (!state.token) return renderAuth();
+      try {
+        const { data } = await api("/auth/me");
+        state.user = data;
+      } catch { /* expired token: signed out by api() */ }
+      renderAuth();
+    }
+
+    $("login-form").addEventListener("submit", async (e) => {
+      if (e.submitter?.value === "cancel") return;
+      e.preventDefault();
+      const f = new FormData(e.target);
+      try {
+        const { data } = await api("/auth/login", { method: "POST", body: { email: f.get("email"), password: f.get("password") } });
+        state.token = data.accessToken;
+        state.user = data.user;
+        sessionStorage.setItem("qaryati.token", state.token);
+        $("dlg-login").close();
+        e.target.reset();
+        renderAuth();
+        toast(`أهلاً ${data.user.name}`);
+      } catch (err) { showError(err); }
+    });
+
+    function signOut(announce) {
+      state.token = null;
+      state.user = null;
+      sessionStorage.removeItem("qaryati.token");
+      renderAuth();
+      if (state.details) renderActions();
+      if (announce) toast("تم تسجيل الخروج");
+    }
+
+    // ---------- Suggest village ----------
+    function openSuggest() {
+      $("geo-results").innerHTML = "";
+      $("dlg-suggest").showModal();
+    }
+
+    // Picking a point on the map serves two purposes: the location of a
+    // suggested village, or a new location for an existing village.
+    let pickFor = null;
+
+    function startPick(purpose, text) {
+      if (!mapReady) return toast("الخريطة غير متاحة", { error: true });
+      stopMeasuring();
+      pickFor = purpose;
+      $("pick-text").textContent = text;
+      document.body.classList.add("picking");
+    }
+
+    $("pick-on-map").addEventListener("click", () => {
+      $("dlg-suggest").close();
+      startPick("suggest", "انقر على الخريطة لتحديد موقع القرية المقترحة");
+    });
+    $("cancel-pick").addEventListener("click", () => {
+      document.body.classList.remove("picking");
+      if (pickFor === "suggest") $("dlg-suggest").showModal();
+      pickFor = null;
+    });
+
+    function startMoveVillage() {
+      startPick("move", `انقر على الخريطة لتحديد موقع «${state.details.village.arabicName}»`);
+    }
+
+    async function saveVillageLocation(lat, lng) {
+      const id = state.details.village.id;
+      try {
+        await api(`/villages/${id}`, {
+          method: "PATCH",
+          body: { latitude: Number(lat.toFixed(6)), longitude: Number(lng.toFixed(6)) },
+        });
+        toast("حُفظ موقع القرية");
+        await loadMapVillages();
+        openVillage(id);
+        loadResults();
+      } catch (err) { showError(err); }
+    }
+
+    function setDraftPoint(lat, lng) {
+      const form = $("suggest-form");
+      form.latitude.value = lat.toFixed(6);
+      form.longitude.value = lng.toFixed(6);
+      if (!mapReady) return;
+      if (draftMarker) draftMarker.setLatLng([lat, lng]);
+      else draftMarker = L.marker([lat, lng], { icon: icon("draft") }).addTo(map);
+    }
+
+    function onMapClick(e) {
+      if (!document.body.classList.contains("picking")) return;
+      document.body.classList.remove("picking");
+      const purpose = pickFor;
+      pickFor = null;
+      if (purpose === "move") return saveVillageLocation(e.latlng.lat, e.latlng.lng);
+      setDraftPoint(e.latlng.lat, e.latlng.lng);
+      $("dlg-suggest").showModal();
+    }
+
+    // ---------- Distance tool ----------
+    // Click two villages on the map to draw a line and show the distance.
+    let measurePoints = [];
+
+    function stopMeasuring() {
+      document.body.classList.remove("measuring");
+      $("measure-btn").classList.remove("on");
+      measurePoints = [];
+      if (mapReady) measureLayer.clearLayers();
+    }
+
+    $("measure-btn").addEventListener("click", () => {
+      if (!mapReady) return toast("الخريطة غير متاحة", { error: true });
+      if (document.body.classList.contains("measuring")) return stopMeasuring();
+      document.body.classList.add("measuring");
+      $("measure-btn").classList.add("on");
+      $("measure-text").textContent = "انقر على القرية الأولى على الخريطة";
+    });
+
+    function addMeasurePoint(v) {
+      if (measurePoints.length === 2) { measurePoints = []; measureLayer.clearLayers(); }
+      measurePoints.push(v);
+      const c = coords(v);
+      L.circleMarker(c, { radius: 12, color: "#b5543c", weight: 3, fill: false }).addTo(measureLayer);
+
+      if (measurePoints.length === 1) {
+        $("measure-text").textContent = `«${v.arabicName}» ← انقر على القرية الثانية`;
+        return;
+      }
+      const [a, b] = measurePoints.map(coords);
+      const km = haversineKm(a, b);
+      L.polyline([a, b], { color: "#b5543c", weight: 3, dashArray: "6 6" }).addTo(measureLayer);
+      L.tooltip({ permanent: true, direction: "center", className: "measure-label" })
+        .setLatLng([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2])
+        .setContent(`${km.toFixed(2)} كم`)
+        .addTo(measureLayer);
+      $("measure-text").textContent =
+        `«${measurePoints[0].arabicName}» ↔ «${v.arabicName}»: ${km.toFixed(2)} كم · انقر قرية أخرى لقياس جديد، أو اضغط «قياس المسافة» للإنهاء`;
+    }
+
+    $("geo-lookup").addEventListener("click", async () => {
+      const name = $("suggest-form").arabicName.value.trim() || $("suggest-form").englishName.value.trim();
+      if (name.length < 2) return toast("اكتب اسم القرية أولاً", { error: true });
+      $("geo-results").innerHTML = `<span class="muted">جاري البحث…</span>`;
+      try {
+        const { data } = await api("/geocoding/search?q=" + encodeURIComponent(name));
+        $("geo-results").innerHTML = data.results.length
+          ? data.results.map((r, i) => `<button type="button" data-geo="${i}">${esc(r.name)}</button>`).join("")
+            + `<span class="src">${esc(data.attribution)}${data.cached ? " · من الذاكرة المؤقتة" : ""}</span>`
+          : `<span class="muted">لا توجد نتائج. حدّد الموقع على الخريطة.</span>`;
+        $("geo-results").onclick = (e) => {
+          const r = data.results[e.target.dataset.geo];
+          if (!r) return;
+          setDraftPoint(r.latitude, r.longitude);
+          $("geo-results").innerHTML = `<span class="src">تم اختيار: ${esc(r.name)}</span>`;
+        };
+      } catch (err) {
+        $("geo-results").innerHTML = "";
+        showError(err);
+      }
+    });
+
+    $("suggest-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const f = new FormData(e.target);
+      const text = (k) => f.get(k)?.trim() || undefined;
+      const number = (k) => f.get(k) === "" ? undefined : Number(f.get(k));
+      const body = {
+        arabicName: text("arabicName"),
+        englishName: text("englishName"),
+        governorateId: Number(f.get("governorateId")),
+        locationDescription: text("locationDescription"),
+        latitude: number("latitude"),
+        longitude: number("longitude"),
+        elevation: number("elevation"),
+        landArea: number("landArea"),
+        nameOrigin: text("nameOrigin"),
+      };
+      Object.keys(body).forEach((k) => body[k] === undefined && delete body[k]);
+      try {
+        const { data } = await api("/villages", { method: "POST", body });
+        $("dlg-suggest").close();
+        e.target.reset();
+        if (draftMarker) { draftMarker.remove(); draftMarker = null; }
+        toast(`أُرسلت «${data.arabicName}» للمراجعة`);
+      } catch (err) { showError(err); }
+    });
+
+    // ---------- My submissions / review ----------
+    function submissionRows(items, actions) {
+      if (!items.length) return empty("لا يوجد شيء هنا حالياً.");
+      return `<div class="list-cards">${items.map((v) => `
+        <div class="lc" data-row="${v.id}">
+          <div class="lc-top"><strong>${esc(v.arabicName)} <span class="muted" style="font-weight:400">${esc(v.englishName ?? "")}</span></strong>
+            <span class="status ${v.status}">${STATUS_AR[v.status]}</span></div>
+          <div class="muted" style="font-size:.85rem">${esc(governorates.get(v.governorateId) ?? "")} · ${new Date(v.createdAt).toLocaleDateString("ar")}</div>
+          ${v.locationDescription ? `<div>${esc(v.locationDescription)}</div>` : ""}
+          ${v.rejectionReason ? `<div class="warn" style="margin-top:6px">سبب الرفض: ${esc(v.rejectionReason)}</div>` : ""}
+          ${actions ? actions(v) : ""}
+        </div>`).join("")}</div>`;
+    }
+
+    async function openMine() {
+      $("list-title").textContent = "طلباتي";
+      $("list-body").innerHTML = empty("جاري التحميل…");
+      $("dlg-list").showModal();
+      try {
+        const { data } = await api("/villages/mine?limit=100&sortBy=createdAt&sortOrder=desc");
+        $("list-body").innerHTML = submissionRows(data);
+      } catch (err) { showError(err); }
+    }
+
+    async function openReview() {
+      $("list-title").textContent = "مراجعة القرى المقترحة";
+      $("list-body").innerHTML = empty("جاري التحميل…");
+      $("dlg-list").showModal();
+      try {
+        const { data } = await api("/villages/review-queue?limit=100");
+        $("list-body").innerHTML = submissionRows(data, (v) => `
+          <div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap">
+            <button class="btn solid" type="button" data-approve="${v.id}">موافقة</button>
+            <input class="field" style="flex:1;min-width:160px" placeholder="سبب الرفض" data-reason="${v.id}">
+            <button class="btn clay" type="button" data-reject="${v.id}">رفض</button>
+          </div>`);
+      } catch (err) { showError(err); }
+    }
+
+    $("list-body").addEventListener("click", async (e) => {
+      const approve = e.target.dataset.approve, reject = e.target.dataset.reject;
+      if (!approve && !reject) return;
+      try {
+        if (approve) {
+          await api(`/villages/${approve}/approve`, { method: "PATCH" });
+          toast("تمت الموافقة، والقرية صارت ظاهرة للعامة");
+        } else {
+          const reason = document.querySelector(`[data-reason="${reject}"]`).value.trim();
+          await api(`/villages/${reject}/reject`, { method: "PATCH", body: { reason } });
+          toast("تم رفض الطلب مع ذكر السبب");
+        }
+        document.querySelector(`[data-row="${approve ?? reject}"]`)?.remove();
+        loadResults();
+        loadMapVillages();
+      } catch (err) { showError(err); }
+    });
+
+    // ---------- Add population ----------
+    async function loadSources() {
+      const { data } = await api("/sources?limit=100&sortBy=title");
+      $("pop-source").innerHTML = `<option value="">اختر المصدر</option>` +
+        data.map((s) => `<option value="${s.id}">${esc(s.title)}${s.publicationYear ? ` (${s.publicationYear})` : ""}</option>`).join("");
+    }
+
+    async function openPopulationDialog() {
+      try { await loadSources(); } catch (err) { return showError(err); }
+      $("dlg-pop").showModal();
+    }
+
+    $("add-source").addEventListener("click", async () => {
+      const title = $("new-source-title").value.trim();
+      const year = $("new-source-year").value;
+      try {
+        const { data } = await api("/sources", { method: "POST", body: { title, ...(year && { publicationYear: Number(year) }) } });
+        await loadSources();
+        $("pop-source").value = data.id;
+        $("new-source-title").value = $("new-source-year").value = "";
+        toast("أُضيف المصدر");
+      } catch (err) { showError(err); }
+    });
+
+    $("pop-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const f = new FormData(e.target);
+      const body = {
+        year: Number(f.get("year")),
+        population: Number(f.get("population")),
+        sourceId: Number(f.get("sourceId")),
+        ...(f.get("notes").trim() && { notes: f.get("notes").trim() }),
+      };
+      try {
+        await api(`/villages/${state.details.village.id}/population`, { method: "POST", body });
+        $("dlg-pop").close();
+        e.target.reset();
+        toast("حُفظ رقم السكان");
+        state.tab = "population";
+        document.querySelectorAll(".tab").forEach((b) => b.classList.toggle("active", b.dataset.tab === "population"));
+        openVillage(state.details.village.id);
+      } catch (err) { showError(err); }
+    });
+
+    // Close buttons inside dialogs; old errors are cleared on close.
+    document.querySelectorAll("dialog").forEach((d) => {
+      d.addEventListener("click", (e) => { if (e.target.closest("[data-close]")) d.close(); });
+      d.addEventListener("close", () => d.querySelector(".form-error")?.remove());
+    });
+
+    // ---------- Start ----------
+    restoreSession();
+    loadGovernorates().catch(() => {}).finally(loadResults);
+    startMap().then(loadMapVillages);
+  </script>
+</body>
+</html>

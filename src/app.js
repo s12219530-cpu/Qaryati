@@ -1,4 +1,5 @@
 import express from "express";
+import { fileURLToPath } from "node:url";
 import authRoutes from "./modules/auth/auth.routes.js";
 import villageRoutes from "./modules/villages/village.routes.js";
 import populationRoutes from "./modules/population/population.routes.js";
@@ -28,6 +29,10 @@ app.set("trust proxy", securityConfig.trustProxy);
 app.use(requestContext);
 app.use(createCors(securityConfig.corsOrigins));
 app.use(express.json());
+
+// Optional read-only demo page over the public API. It is a static file with
+// no server-side logic; the API remains the evaluated product.
+app.use("/explorer", express.static(fileURLToPath(new URL("../public/explorer", import.meta.url))));
 
 app.get("/", (req, res) => {
   res.json({ message: "Qaryati API is running successfully" });

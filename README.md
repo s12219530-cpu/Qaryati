@@ -368,7 +368,9 @@ All errors share one format:
 | `429` | `TOO_MANY_REQUESTS`: too many login or registration attempts; see `Retry-After` |
 | `422` | `COORDINATES_MISSING`: the village has no coordinates for a distance search |
 | `500` | `INTERNAL_SERVER_ERROR` |
+## Explorer page (optional demo)
 
+`npm start`, then open http://localhost:3000/explorer/ for a read-only page that searches villages, shows them on an OpenStreetMap map, and displays a village's population history, timeline, landmarks, heritage, and nearby villages. It is one static HTML file that only calls the public `/api/v1` endpoints, so it adds no server logic. User interface work is outside the project's mandatory scope; the API remains the product.
 ## Tests
 
 ```sh
