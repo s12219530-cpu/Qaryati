@@ -393,7 +393,7 @@ The bottleneck was village name search (`ILIKE '%term%'` can't use B-tree indexe
 
 ## Submission documentation
 
-The [documentation index](docs/README.md) links the OpenAPI reference, architecture diagram and component guide, database ERD, three ADRs, and performance evidence.
+The [documentation index](docs/README.md) links the OpenAPI reference, architecture diagram and component guide, database ERD, four ADRs, and performance evidence.
 
 The submission includes village-level citations and database integration coverage. The architecture guide documents operational controls still needed for a public deployment.
 
