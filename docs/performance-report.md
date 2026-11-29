@@ -10,13 +10,15 @@
 | Error rate | 0% | 0% | — |
 | p95 thresholds (500 ms) | **failed** | passed | |
 
+**Second optimization:** at 300 users the single Node.js process became the limit. Running four API processes (`npm run start:cluster`) cut median p95 latency from 37.7 ms to 14.1 ms (2.7× faster) and median average latency from 14.0 ms to 6.3 ms, over three alternating runs each (section 9).
+
 ## 1. Environment and method
 
 | | |
 | --- | --- |
 | Machine | Intel Core i7-12650H (16 logical CPUs), 16 GB RAM, Windows 11 |
 | Database | PostgreSQL 17.11 on the same machine, default configuration, `max_connections` 100 |
-| API | One Node.js 22.12 process, `NODE_ENV=production`, Prisma 7 with the `pg` driver (default pool: 10 connections) |
+| API | One Node.js 22.12 process (four processes in section 9), `NODE_ENV=production`, Prisma 7 with the `pg` driver (default pool: 10 connections) |
 | Load tool | k6 v2.4.0 on the same machine |
 | Data | `prisma/seed.js --villages 20000`: 16 governorates, 20,000 villages (90% approved), 18,541 alternative names, 53,973 population records, 34,016 agricultural products |
 
@@ -161,19 +163,66 @@ The write differences are about 1 ms and appear equally on `add-product`, which 
 - **Two queries instead of one:** the alternative-name lookup now runs before the page query. Both are index lookups, so the total is still far cheaper than the single slow query.
 - **Extension dependency:** this relies on the `pg_trgm` extension, which ships with PostgreSQL and is available on Neon.
 
-## 9. Next bottlenecks
+## 9. Second optimization: several Node.js processes
 
-Measured, but not fixed in this iteration:
+After the search fix, our list of next bottlenecks named the single Node.js process (it ran at 70–96% of one core at 150 users) as the next limit. We tested that prediction at 300 virtual users.
 
-1. **The single Node.js process.** After the fix it ran at 70–96% of one core at 150 users, so it would saturate next. Remedy: several API instances (Node cluster mode or more containers) behind a load balancer.
-2. **Nearby villages scan the table.** The bounding-box filter is a sequential scan (2.7 ms over 20,000 villages). An index on `(latitude, longitude)` would turn it into an index range scan.
-3. **A count on every list page.** Each list request runs a full `COUNT(*)`. With much more data, cursor pagination or an estimated count would remove it.
-4. **Connection pool size of 10.** Fine now, but worth tuning together with Postgres `max_connections` when running multiple API instances.
+**Signal.** With one process at 300 users, village details averaged 5.3 ms (p95 17.6 ms) although its query takes about 0.01 ms, so requests were waiting, not running. `node.exe` used 4–6% of total CPU on 16 logical CPUs (one core = 6.25%) while PostgreSQL stayed low: the single JavaScript thread was the limit, not the database.
 
-## 10. Reproduce
+**Fix.** `src/cluster.js` starts `WEB_CONCURRENCY` workers (default 4) with Node's built-in `cluster` module and hands connections to them in turn. Each worker is the normal API server with its own 10-connection pool (40 in total, under PostgreSQL's `max_connections` of 100). Start it with `npm run start:cluster`.
+
+**Method.** Same seeded data and `read-heavy.js` script, 300 virtual users. PostgreSQL ran as its own process, the laptop was on its charger with the high-performance power plan, other programs were closed, one warm-up run was discarded, and the two configurations were alternated three times each. We compare medians.
+
+| Run | Configuration | Throughput | Average | p95 | Details p95 |
+| --- | --- | --- | --- | --- | --- |
+| S1 | 1 process | 683.9 req/s | 13.9 ms | 37.7 ms | 17.6 ms |
+| C1 | 4 processes | 699.0 req/s | 6.2 ms | 14.0 ms | 2.8 ms |
+| S2 | 1 process | 682.5 req/s | 14.0 ms | 36.9 ms | 17.2 ms |
+| C2 | 4 processes | 699.6 req/s | 6.5 ms | 14.8 ms | 3.1 ms |
+| S3 | 1 process | 679.7 req/s | 16.6 ms | 44.2 ms | 21.6 ms |
+| C3 | 4 processes | 699.7 req/s | 6.3 ms | 14.1 ms | 2.9 ms |
+| **Median, 1 process** | | **682.5 req/s** | **14.0 ms** | **37.7 ms** | **17.6 ms** |
+| **Median, 4 processes** | | **699.6 req/s** | **6.3 ms** | **14.1 ms** | **2.9 ms** |
+
+All runs had 0% errors.
+
+Per endpoint, median p95:
+
+| Endpoint | 1 process | 4 processes | Change |
+| --- | --- | --- | --- |
+| search | 44.3 ms | 16.8 ms | 2.6× faster |
+| browse | 27.6 ms | 7.5 ms | 3.7× faster |
+| details | 17.6 ms | 2.9 ms | 6.2× faster |
+| nearby | 38.5 ms | 13.3 ms | 2.9× faster |
+
+**Analysis.**
+
+- The ranges do not overlap: the worst four-process p95 (14.8 ms) is far below the best single-process p95 (36.9 ms).
+- Details gained most, which confirms the diagnosis: its query is trivial, so its time was almost all waiting for the single JavaScript thread.
+- Throughput rose only 2.5% because each k6 user pauses 0.2–0.5 s between requests, so with 300 users throughput is capped by those pauses and the gain shows up as latency.
+- The single slowest request was slightly higher with four processes (171–202 ms against 140–150 ms), likely from the primary process handing connections to workers. Average and p95, which describe what most users see, improved strongly.
+
+**Trade-offs and decision.** `npm start` stays a single process for now, and cluster mode is opt-in, because two limits are counted per process:
+
+- **Login and registration rate limit:** with four workers a client could make up to 40 attempts per 15 minutes instead of 10.
+- **Geocoding spacing:** four workers could send OpenStreetMap about four requests per second instead of one, against its usage policy.
+
+Before enabling cluster mode in production, these counters move to a shared store such as Redis, or each worker's limit is divided by the worker count. Per-process caches (geocoding) also stop being shared, which lowers their hit rate.
+
+## 10. Next bottlenecks
+
+Measured, but not fixed yet:
+
+1. **Nearby villages scan the table.** The bounding-box filter is a sequential scan (2.7 ms over 20,000 villages). An index on `(latitude, longitude)` would turn it into an index range scan.
+2. **A count on every list page.** Each list request runs a full `COUNT(*)`. With much more data, cursor pagination or an estimated count would remove it.
+3. **Connection pool and `max_connections`.** Four workers already use 40 of PostgreSQL's 100 connections; more workers or instances need the pool and `max_connections` tuned together, or a connection pooler.
+4. **Shared state for multiple processes.** Rate-limit counters and the geocoding cache must move to a shared store before cluster mode or several instances are enabled in production (section 9).
+
+## 11. Reproduce
 
 See [`tests/performance/README.md`](../tests/performance/README.md). Raw results for every run are in [`tests/performance/results/`](../tests/performance/results/):
 
 - `read-heavy-baseline.json`, `read-heavy-optimized.json`: 50 users
 - `read-heavy-baseline-150vus.json`, `read-heavy-optimized-150vus.json`: 150 users
 - `write-heavy-baseline.json`, `write-heavy-optimized.json`
+- `read-heavy-ctl-S1.json` to `read-heavy-ctl-S3.json` (one process) and `read-heavy-ctl-C1.json` to `read-heavy-ctl-C3.json` (four processes): 300 users, section 9
