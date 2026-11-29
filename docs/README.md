@@ -7,7 +7,7 @@ Qaryati organizes Palestinian village records, supporting evidence, and communit
 | [API reference](openapi.json) | Importable OpenAPI 3.0 specification for every explicit HTTP operation. Includes roles, parameters, JSON schemas, request examples, and error responses. |
 | [Architecture and operations](architecture.md) | Components, dependency flow, deployment, credentials, external integration, and verification. |
 | [Database design](database.md) | Entity relationship diagram, keys, nullability, provenance, and retention. |
-| [Architecture decisions](adr/README.md) | Three decisions on feature modules, moderated writes and audits, and indexed name search. |
+| [Architecture decisions](adr/README.md) | Four decisions on feature modules, moderated writes and audits, indexed name search, and conflicting or incomplete data. |
 | [Performance report](performance-report.md) | k6 read and authenticated write scenarios, bottleneck analysis, and before/after evidence. |
 | [Project setup](../README.md) | Installation, Docker Compose, environment configuration, testing, and usage examples. |
 
